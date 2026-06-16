@@ -1,0 +1,156 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="main">
+      <UniqueIdentifier>{4ea3ea2b-ef03-469c-9409-29cde3627fff}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="robots">
+      <UniqueIdentifier>{8090ef13-e47d-417f-9157-a6a1b5fa581d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="physics_engine">
+      <UniqueIdentifier>{e79aafe2-1db8-44e5-a57d-135f3c8c5ac4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="simple_robots_for_test">
+      <UniqueIdentifier>{66f30ad0-e261-4b0a-bb5c-219f9f347eff}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="physics_engine\shapes">
+      <UniqueIdentifier>{562c6570-9859-41de-86b3-c0e12f0a5284}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\main\main.cpp">
+      <Filter>main</Filter>
+    </ClCompile>
+    <ClCompile Include="src\main\world.cpp">
+      <Filter>main</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\robot2_dog_leg.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\main\test_inertia_compare.cpp">
+      <Filter>main</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\motor_joint_controller.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\leg_kinematics.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\robot2_goal_points.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\gait_generator.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\complex_object.cpp">
+      <Filter>physics_engine</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\helper_phys_funcs.cpp">
+      <Filter>physics_engine</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\my_joint3d.cpp">
+      <Filter>physics_engine</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\my_joint3d_hinge_limit.cpp">
+      <Filter>physics_engine</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\rigid_object3d.cpp">
+      <Filter>physics_engine</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\rigid_object3d_create.cpp">
+      <Filter>physics_engine</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\rigid_object3d_integrate_velocities.cpp">
+      <Filter>physics_engine</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\structs.cpp">
+      <Filter>physics_engine</Filter>
+    </ClCompile>
+    <ClCompile Include="src\simple_robots_for_test\robot1_simple.cpp">
+      <Filter>simple_robots_for_test</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\robot2_dog.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\shapes\shape_base.cpp">
+      <Filter>physics_engine\shapes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\shapes\shape_box.cpp">
+      <Filter>physics_engine\shapes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\shapes\shape_capsule.cpp">
+      <Filter>physics_engine\shapes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\shapes\shape_cylinder.cpp">
+      <Filter>physics_engine\shapes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\shapes\shape_sphere.cpp">
+      <Filter>physics_engine\shapes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\my_joint3d_motor.cpp">
+      <Filter>physics_engine</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\main\world.h">
+      <Filter>main</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\robot2_dog_leg.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\main\test_inertia_compare.h">
+      <Filter>main</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\motor_joint_controller.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\leg_kinematics.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\gait_generator.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\complex_object.h">
+      <Filter>physics_engine</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\consts.h">
+      <Filter>physics_engine</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\helper_phys_funcs.h">
+      <Filter>physics_engine</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\my_joint3d.h">
+      <Filter>physics_engine</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\rigid_object3d.h">
+      <Filter>physics_engine</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\structs.h">
+      <Filter>physics_engine</Filter>
+    </ClInclude>
+    <ClInclude Include="src\simple_robots_for_test\robot1_simple.h">
+      <Filter>simple_robots_for_test</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\robot2_dog.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\shapes\shape_base.h">
+      <Filter>physics_engine\shapes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\shapes\shape_box.h">
+      <Filter>physics_engine\shapes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\shapes\shape_capsule.h">
+      <Filter>physics_engine\shapes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\shapes\shape_cylinder.h">
+      <Filter>physics_engine\shapes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\shapes\shape_sphere.h">
+      <Filter>physics_engine\shapes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\consts_phys.h">
+      <Filter>physics_engine</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>
