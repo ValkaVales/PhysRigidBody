@@ -104,14 +104,15 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>src;D:\VS\MyGL\src</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>src;D:\VS\ZygoCore\src;D:\VS\ZygoGL\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <OpenMPSupport>true</OpenMPSupport>
+      <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>./lib</AdditionalLibraryDirectories>
-      <AdditionalDependencies>freeglut.lib;MyGL.lib;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>zygocore.lib;zygogl.lib;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -122,8 +123,9 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>src;D:\VS\MyGL\src</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>src;D:\VS\ZygoCore\src;D:\VS\ZygoGL\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <OpenMPSupport>true</OpenMPSupport>
+      <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -131,7 +133,7 @@
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>./lib_release</AdditionalLibraryDirectories>
-      <AdditionalDependencies>freeglut.lib;MyGL.lib;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>zygocore.lib;zygogl.lib;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -143,6 +145,7 @@
     <ClCompile Include="src\physics_engine\my_joint3d.cpp" />
     <ClCompile Include="src\physics_engine\my_joint3d_hinge_limit.cpp" />
     <ClCompile Include="src\physics_engine\my_joint3d_motor.cpp" />
+    <ClCompile Include="src\physics_engine\physics_world.cpp" />
     <ClCompile Include="src\physics_engine\rigid_object3d.cpp" />
     <ClCompile Include="src\physics_engine\rigid_object3d_create.cpp" />
     <ClCompile Include="src\physics_engine\rigid_object3d_integrate_velocities.cpp" />
@@ -152,12 +155,13 @@
     <ClCompile Include="src\physics_engine\shapes\shape_cylinder.cpp" />
     <ClCompile Include="src\physics_engine\shapes\shape_sphere.cpp" />
     <ClCompile Include="src\physics_engine\structs.cpp" />
+    <ClCompile Include="src\physics_engine\terrain.cpp" />
     <ClCompile Include="src\robots\gait_generator.cpp" />
     <ClCompile Include="src\robots\leg_kinematics.cpp" />
     <ClCompile Include="src\robots\motor_joint_controller.cpp" />
-    <ClCompile Include="src\robots\robot2_dog.cpp" />
-    <ClCompile Include="src\robots\robot2_dog_leg.cpp" />
-    <ClCompile Include="src\robots\robot2_goal_points.cpp" />
+    <ClCompile Include="src\robots\robot_dog.cpp" />
+    <ClCompile Include="src\robots\robot_dog_leg.cpp" />
+    <ClCompile Include="src\robots\robot_dog_leg_goalpoints.cpp" />
     <ClCompile Include="src\simple_robots_for_test\robot1_simple.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -166,8 +170,10 @@
     <ClInclude Include="src\physics_engine\complex_object.h" />
     <ClInclude Include="src\physics_engine\consts.h" />
     <ClInclude Include="src\physics_engine\consts_phys.h" />
+    <ClInclude Include="src\physics_engine\contact_point.h" />
     <ClInclude Include="src\physics_engine\helper_phys_funcs.h" />
     <ClInclude Include="src\physics_engine\my_joint3d.h" />
+    <ClInclude Include="src\physics_engine\physics_world.h" />
     <ClInclude Include="src\physics_engine\rigid_object3d.h" />
     <ClInclude Include="src\physics_engine\shapes\shape_base.h" />
     <ClInclude Include="src\physics_engine\shapes\shape_box.h" />
@@ -175,11 +181,12 @@
     <ClInclude Include="src\physics_engine\shapes\shape_cylinder.h" />
     <ClInclude Include="src\physics_engine\shapes\shape_sphere.h" />
     <ClInclude Include="src\physics_engine\structs.h" />
+    <ClInclude Include="src\physics_engine\terrain.h" />
     <ClInclude Include="src\robots\gait_generator.h" />
     <ClInclude Include="src\robots\leg_kinematics.h" />
     <ClInclude Include="src\robots\motor_joint_controller.h" />
-    <ClInclude Include="src\robots\robot2_dog.h" />
-    <ClInclude Include="src\robots\robot2_dog_leg.h" />
+    <ClInclude Include="src\robots\robot_dog.h" />
+    <ClInclude Include="src\robots\robot_dog_leg.h" />
     <ClInclude Include="src\simple_robots_for_test\robot1_simple.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

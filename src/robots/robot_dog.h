@@ -1,6 +1,6 @@
 #pragma once
 
-#include "robot2_dog_leg.h"
+#include "robot_dog_leg.h"
 #include "gait_generator.h"
 
 enum class RobotMovingMode
@@ -13,29 +13,30 @@ enum class RobotMovingMode
 class Robot2Dog : public ComplexObject3D
 {
 private:
+  GaitGenerator gait;
+
   RobotMovingMode moving_mode;
 
-  GaitGenerator gait;
-  Robot2Dog_Leg leg_fl; // front-left
-  //Robot2Dog_Leg leg_fr; // front-right
-  //Robot2Dog_Leg leg_rl; // rear-left
-  //Robot2Dog_Leg leg_rr; // rear-right
+  RigidObject3D& body;
 
-  double time_passed;
+  Robot2Dog_Leg leg_fl; // front-left
+  Robot2Dog_Leg leg_fr; // front-right
+  Robot2Dog_Leg leg_rl; // rear-left
+  Robot2Dog_Leg leg_rr; // rear-right
 
 public:
-  Robot2Dog();
+  Robot2Dog( PhysicsWorld* phys_world );
   ~Robot2Dog();
 
   void setGaitType( DogGaitType type );
 
   //
-  void update( double dt );
+  void updateController( double dt );
 
   // overrided
   virtual void draw( double forces_length, double joints_axis_length, double joints_torque_visual_coef ) const;
 
 private:
-  double globalTime() const { return time_passed / 10.0; }
+  static double myGlobalTime();
 };
 

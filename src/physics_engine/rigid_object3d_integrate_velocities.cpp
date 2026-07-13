@@ -1,6 +1,5 @@
 #include "rigid_object3d.h"
-#include "math/common/base.h"
-#include <common/common_funcs.h>
+#include <zygo/math/common/scalar.h>
 
 //#define USE_SIMPLE_INTEGRATION
 #define USE_EULER_BODY_INTEGRATION

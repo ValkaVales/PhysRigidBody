@@ -6,8 +6,8 @@
 class Robot1 : public ComplexObject3D
 {
 public:
-  Robot1();
+  Robot1( PhysicsWorld* phys_world );
 
-  void update( double dt );
+  //void update( double dt );
 };
 

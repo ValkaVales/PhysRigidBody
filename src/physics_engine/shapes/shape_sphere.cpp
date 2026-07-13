@@ -1,5 +1,5 @@
 #include "shape_sphere.h"
-#include <graphics/mygl.h>
+#include <zygogl/zygogl.h>
 
 
 ShapeSphere::ShapeSphere( double mass, Vector3 const& local_pos, Vector3 const& size, Quaternion const& local_rot, uint color )
@@ -29,6 +29,6 @@ void ShapeSphere::draw( Vector3 const& obj_world_pos, Quaternion const& obj_worl
   (void)obj_world_rot; // для сферы ориентация не важна
 
   Vector3 world_center = calcWorldCenterOfMass( obj_world_pos, obj_world_rot );
-  MyGL::drawSphere( world_center, size.x, color, 20 );
+  gl::drawSphere( world_center, size.x, color, 20 );
 }
 

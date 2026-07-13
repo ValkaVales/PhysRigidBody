@@ -1,5 +1,9 @@
 #pragma once
 
+#include <zygo/core/types.h>
+
+using namespace zygo;
+
 
 const uint DEFAULT_COLOR = 0xcccccc;
 

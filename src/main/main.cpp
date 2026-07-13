@@ -1,15 +1,17 @@
-#include "graphics/mygl.h"
-#include "common/consts.h"
-#include "common/globals.h"
-#include "input/keyboard.h"
+#include <zygo/app/sim_clock.h>
+#include <zygogl/zygogl.h>
+#include <zygogl/input/keyboard.h>
+//#include <zygogl/input/mouse.h>
 #include "test_inertia_compare.h"
 #include "world.h"
 #include <stdio.h>
 #include <iostream>
 
+using namespace zygo;
+
 
 const int TICKS_BEFORE_DRAW = 10;// 100;
-const double DT = 0.001;// 0.001;
+const double DT = 0.005;// 0.001;
 
 const double CAMERA_MOVING_SPEED    = 0.1;
 const int CAMERA_MOVING_MAX_THRUST  = 10;
@@ -18,68 +20,63 @@ World world( DT );
 
 int cur_thrust = 0;
 
+SimClock g_sim( DT, TICKS_BEFORE_DRAW  );
+
 
 void idleFunc()
 {
   static int k = 0;
 
-  if ( !Globals::is_paused || Globals::allowed_iterations_count > 0 )
+  if ( g_sim.stepAllowed() )
   {
-    if ( Globals::allowed_iterations_count > 0 )
-      --Globals::allowed_iterations_count;
-
-    //for ( int i = 0; i < Globals::sub_iterations_in_one_iteration; ++i )
-    world.processTick( Globals::dt );
-
-    ++Globals::cur_iteration;
-
-    //if ( Globals::cur_iteration == 1000 )
-    //  Globals::is_paused = true;
+    g_sim.beginStep();
+    world.processTick( g_sim.getDT() );
   }
 
-  if ( Keyboard::leftPressed() )
+  if ( gl::leftPressed() )
   {
-    MyGL::getCamera().moveLeft( CAMERA_MOVING_SPEED );
-    MyGL::getCamera().updateCameraPos();
+    gl::camera().moveLeft( CAMERA_MOVING_SPEED );
+    gl::camera().updateCameraPos();
   } else
-    if ( Keyboard::rightPressed() )
+    if ( gl::rightPressed() )
     {
-      MyGL::getCamera().moveRight( CAMERA_MOVING_SPEED );
-      MyGL::getCamera().updateCameraPos();
+      gl::camera().moveRight( CAMERA_MOVING_SPEED );
+      gl::camera().updateCameraPos();
     }
 
-  if ( Keyboard::pageDownPressed() )
+  if ( gl::pageDownPressed() )
   {
-    MyGL::getCamera().moveForward( CAMERA_MOVING_SPEED );
-    MyGL::getCamera().updateCameraPos();
+    gl::camera().moveForward( CAMERA_MOVING_SPEED );
+    gl::camera().updateCameraPos();
   } else
-    if ( Keyboard::pageUpPressed() )
+    if ( gl::pageUpPressed() )
     {
-      MyGL::getCamera().moveBackward( CAMERA_MOVING_SPEED );
-      MyGL::getCamera().updateCameraPos();
+      gl::camera().moveBackward( CAMERA_MOVING_SPEED );
+      gl::camera().updateCameraPos();
     }
 
-  if ( Keyboard::upPressed() )
+  if ( gl::upPressed() )
   {
-    MyGL::getCamera().moveUp( CAMERA_MOVING_SPEED );
-    MyGL::getCamera().updateCameraPos();
+    gl::camera().moveUp( CAMERA_MOVING_SPEED );
+    gl::camera().updateCameraPos();
   } else
-    if ( Keyboard::downPressed() )
+    if ( gl::downPressed() )
     {
-      MyGL::getCamera().moveDown( CAMERA_MOVING_SPEED );
-      MyGL::getCamera().updateCameraPos();
+      gl::camera().moveDown( CAMERA_MOVING_SPEED );
+      gl::camera().updateCameraPos();
     }
 
-  if ( ++k < Globals::ticks_before_draw )
+  if ( ++k < g_sim.ticksPerFrame() )
     return;
   k = 0;
 
-  glutPostRedisplay();
+  gl::postRedisplay();
 }
 
 void display()
 {
-  glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+  gl::clearFrame();
+  //gl::camera().updateCameraPos(); 
 
   world.draw();
 
@@ -87,39 +84,41 @@ void display()
 
   //
   char buf[256];
-  Vector3 const & cam_pos   = MyGL::getCamera().getPos ();
-  Vector3 const & cam_view  = MyGL::getCamera().getView();
+  Vector3 const & cam_pos   = gl::camera().getPos ();
+  Vector3 const & cam_view  = gl::camera().getView();
 
-  snprintf( buf, 256, "FPS: %d  global iteration %7d     Camera: pos( %0.2f, %0.2f, %0.2f )  view( %0.2f, %0.2f, %0.2f )    calc time %9.3f", 
-    MyGL::getFPS(), Globals::cur_iteration,
+  snprintf( buf, 256, "FPS: %d  global iteration %7lld     Camera: pos( %0.2f, %0.2f, %0.2f )  view( %0.2f, %0.2f, %0.2f )    calc time %9.3f   dts sum %9.3f   passed_time %9.3f", 
+    gl::fps(), g_sim.stepIndex(),
     cam_pos.getX(), cam_pos.getY(), cam_pos.getZ(), 
     cam_view.getX(), cam_view.getY(), cam_view.getZ(),
-    world.totalCalcTime() / 1000000.0f
+    world.totalCalcTime() / 1000000.0f,
+    g_sim.simTime(),
+    g_sim.stopwatchTime()
   );
 
-  MyGL::setColor( 0xffffff );
-  MyGL::renderBitmapString( 5, yy, 0, GLUT_BITMAP_9_BY_15, buf );
+  gl::setColor( 0xffffff );
+  gl::print2( 5, yy, buf );
   yy += 20;
 
   //
-  ComplexObject3D::SolverIterationStatistics const& vs = world.velocitySolverStatistics();
-  ComplexObject3D::SolverIterationStatistics const& ps = world.positionSolverStatistics();
+  SolverIterationStatistics const& vs = world.velocitySolverStatistics();
+  SolverIterationStatistics const& ps = world.positionSolverStatistics();
 
-  snprintf( buf, 256, "velocity solver iterations count %3d  (total %8lld, average %5.1f)   max iter count %3d   global_iter on max_iter_count %4d",
-    vs.iterations_count, vs.total_iterations_count, vs.averageIterationsCount(), vs.max_iterations_count, vs.global_iteration_when_max_iterations_count
+  snprintf( buf, 256, "velocity solver iterations count %5d  (total %8lld, average %6.1f)   max iter count %5d  (cnt %5d)   global_iter on max_iter_count %4lld",
+    vs.iterations_count, vs.total_iterations_count, vs.averageIterationsCount(), vs.max_iterations_count, vs.count_of_max_iterations_count, vs.global_iteration_when_max_iterations_count
   );
 
-  MyGL::setColor( 0xffffff );
-  MyGL::renderBitmapString( 5, yy, 0, GLUT_BITMAP_9_BY_15, buf );
+  gl::setColor( 0xffffff );
+  gl::print2( 5, yy, buf );
   yy += 20;
 
   //
-  snprintf( buf, 256, "position solver iterations count %3d  (total %8lld, average %5.1f)   max iter count %3d   global_iter on max_iter_count %4d",
-    ps.iterations_count, ps.total_iterations_count, ps.averageIterationsCount(), ps.max_iterations_count, ps.global_iteration_when_max_iterations_count
+  snprintf( buf, 256, "position solver iterations count %5d  (total %8lld, average %6.1f)   max iter count %5d  (cnt %5d)   global_iter on max_iter_count %4lld",
+    ps.iterations_count, ps.total_iterations_count, ps.averageIterationsCount(), ps.max_iterations_count, ps.count_of_max_iterations_count, ps.global_iteration_when_max_iterations_count
   );
 
-  MyGL::setColor( 0xffffff );
-  MyGL::renderBitmapString( 5, yy, 0, GLUT_BITMAP_9_BY_15, buf );
+  gl::setColor( 0xffffff );
+  gl::print2( 5, yy, buf );
   yy += 20;
 
   //
@@ -127,17 +126,17 @@ void display()
     world.curEnergy(), world.minEnergy(), world.maxEnergy(), world.diffEnergy()
   );
 
-  MyGL::setColor( 0xffffff );
-  MyGL::renderBitmapString( 5, yy, 0, GLUT_BITMAP_9_BY_15, buf );
+  gl::setColor( 0xffffff );
+  gl::print2( 5, yy, buf );
   yy += 20;
 
   //
-  snprintf( buf, 256, "cur linear momentum %0.5f   min linear momentum %0.5f   max linear momentum %0.5f   diff %0.5f",
+  snprintf( buf, 256, "cur linear momentum  %0.5f   min linear momentum %0.5f   max linear momentum %0.5f   diff %0.5f",
     world.curLinearMomentum(), world.minLinearMomentum(), world.maxLinearMomentum(), world.diffLinearMomentum()
   );
 
-  MyGL::setColor( 0xffffff );
-  MyGL::renderBitmapString( 5, yy, 0, GLUT_BITMAP_9_BY_15, buf );
+  gl::setColor( 0xffffff );
+  gl::print2( 5, yy, buf );
   yy += 20;
 
   //
@@ -145,8 +144,8 @@ void display()
     world.curAngularMomentum(), world.minAngularMomentum(), world.maxAngularMomentum(), world.diffAngularMomentum()
   );
 
-  MyGL::setColor( 0xffffff );
-  MyGL::renderBitmapString( 5, yy, 0, GLUT_BITMAP_9_BY_15, buf );
+  gl::setColor( 0xffffff );
+  gl::print2( 5, yy, buf );
   yy += 20;
 
 /*
@@ -155,62 +154,84 @@ void display()
     world.curAngularMomentum2(), world.minAngularMomentum2(), world.maxAngularMomentum2(), world.diffAngularMomentum2()
   );
 
-  MyGL::setColor( 0xffffff );
-  MyGL::renderBitmapString( 5, 120, 0, GLUT_BITMAP_9_BY_15, buf );
+  gl::setColor( 0xffffff );
+  gl::print2( 5, 120, buf );
 
   //
   snprintf( buf, 256, "cur angular momentum3 %0.5f   min angular momentum3 %0.5f   max angular momentum3 %0.5f   diff %0.5f", 
     world.curAngularMomentum3(), world.minAngularMomentum3(), world.maxAngularMomentum3(), world.diffAngularMomentum3()
   );
 
-  MyGL::setColor( 0xffffff );
-  MyGL::renderBitmapString( 5, 140, 0, GLUT_BITMAP_9_BY_15, buf );
+  gl::setColor( 0xffffff );
+  gl::print2( 5, 140, buf );
 
   //
   snprintf( buf, 256, "cur angular momentum4 %0.5f   min angular momentum4 %0.5f   max angular momentum4 %0.5f   diff %0.5f", 
     world.curAngularMomentum4(), world.minAngularMomentum4(), world.maxAngularMomentum4(), world.diffAngularMomentum4()
   );
 
-  MyGL::setColor( 0xffffff );
-  MyGL::renderBitmapString( 5, 160, 0, GLUT_BITMAP_9_BY_15, buf );
+  gl::setColor( 0xffffff );
+  gl::print2( 5, 160, buf );
 */
   //
-  glFlush();
-  glutSwapBuffers();
+  gl::swapBuffers();
 }
 
 
 int main( int argc, char ** argv )
 {
-  Globals::initGlobals( DT, TICKS_BEFORE_DRAW );
+  gl::WindowParams params;
+  params.title = "PhysRigidBody";
 
-  MyGL::init( argc, argv, Camera::Mode::D3 );
-  MyGL::setCameraInitialVectors( Vector3( 0, -9, -0.9 ), Vector3( 0, 1, -0.2 ), Vector3( 0, 0, 1 ), 10, 5, 100 );
-  //MyGL::setCameraInitialVectors( Vector3( 1.08, -11.65, 2.33 ), Vector3( 0, 1, -0.2 ), Vector3( 0, 0, 1 ), 10, 5, 100 );
-  MyGL::setScale( DRAW_SCALE, DRAW_SCALE, DRAW_SCALE );
-  MyGL::enableLighting();
+  gl::init( argc, argv, params, gl::Camera::Mode::D3 );
+  gl::installStandardSimKeys( &g_sim );
+
+  gl::CameraController cam_ctl( &gl::camera() );
+
+  gl::camera().setInitialVectors( Vector3( 0, -24, 6.2 ), Vector3( 0, 0.98, -0.2 ), Vector3( 0, 0, 1 ), 10, 5, 100 );
+  //gl::camera().setInitialVectors( Vector3( 0, -9, -0.9 ), Vector3( 0, 1, -0.2 ), Vector3( 0, 0, 1 ), 10, 5, 100 );
+  //gl::camera().setInitialVectors( Vector3( 1.08, -11.65, 2.33 ), Vector3( 0, 1, -0.2 ), Vector3( 0, 0, 1 ), 10, 5, 100 );
+
+  gl::setScale( DRAW_SCALE, DRAW_SCALE, DRAW_SCALE );
+  gl::enableLighting();
 
   //testCompareRodInertias( 10 );
   //testReferenceInertiaCases();
 
-  Globals::is_paused = true;
+  gl::setIdleFunc( idleFunc );
+  gl::setDrawFunc( display );
 
-  glutIdleFunc( idleFunc );
-  glutDisplayFunc( display );
+  gl::addKeyProcessor( 'c', &world );
+  gl::addKeyProcessor( 'C', &world );
 
-  Keyboard::addKeyProcessor( 'c', &world );
-  Keyboard::addKeyProcessor( 'C', &world );
+  gl::addKeyProcessor( 'v', &world );
+  gl::addKeyProcessor( 'V', &world );
 
-  Keyboard::addKeyProcessor( 'w', &world );
-  Keyboard::addKeyProcessor( 'W', &world );
+  gl::addKeyProcessor( 'b', &world );
+  gl::addKeyProcessor( 'B', &world );
 
-  Keyboard::addKeyProcessor( 't', &world );
-  Keyboard::addKeyProcessor( 'T', &world );
+  gl::addKeyProcessor( 'x', &world );
+  gl::addKeyProcessor( 'X', &world );
 
-  Keyboard::addKeyProcessor( 'g', &world );
-  Keyboard::addKeyProcessor( 'G', &world );
+  gl::addKeyProcessor( 'w', &world );
+  gl::addKeyProcessor( 'W', &world );
 
-  glutMainLoop();
+  gl::addKeyProcessor( 'e', &world );
+  gl::addKeyProcessor( 'E', &world );
+
+  gl::addKeyProcessor( 'r', &world );
+  gl::addKeyProcessor( 'R', &world );
+
+  gl::addKeyProcessor( 'f', &world );
+  gl::addKeyProcessor( 'F', &world );
+
+  gl::addKeyProcessor( 't', &world );
+  gl::addKeyProcessor( 'T', &world );
+
+  gl::addKeyProcessor( 'g', &world );
+  gl::addKeyProcessor( 'G', &world );
+
+  gl::run();
 
   return 0;
 }

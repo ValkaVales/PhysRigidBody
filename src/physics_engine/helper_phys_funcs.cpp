@@ -1,6 +1,7 @@
 #include "helper_phys_funcs.h"
-#include <math/common/base.h>
-#include <common/common_funcs.h>
+
+#include <zygo/core/assert.h>
+#include <zygo/math/common/scalar.h>
 #include <cmath>
 
 
@@ -20,6 +21,7 @@ void buildSegmentBasis(
   if ( tmp.lengthSqr() < 1e-12 )
   {
     Vector3 fallback( 1.0, 0.0, 0.0 );
+    //Vector3 fallback( 0.0, 1.0, 0.0 );
     tmp = fallback.crossProduct( xAxis );
   }
 
@@ -75,7 +77,7 @@ Matrix calcParallelAxisTerm( double mass, Vector3 const& d )
 
 void validateInertiaTensor3x3_withAsserts( Matrix const& mat, double symmetry_eps, double det_eps, double det_eps_small )
 {
-  MyAssert( mat.dimX() == 3 && mat.dimY() == 3 );
+  ZgAssert( mat.dimX() == 3 && mat.dimY() == 3 );
 
   auto M = [&]( int r, int c ) -> double
     {
@@ -96,33 +98,33 @@ void validateInertiaTensor3x3_withAsserts( Matrix const& mat, double symmetry_ep
   double a22 = M( 2, 2 );
 
   // 1) Все элементы конечные
-  MyAssert( std::isfinite( a00 ) );
-  MyAssert( std::isfinite( a01 ) );
-  MyAssert( std::isfinite( a02 ) );
-  MyAssert( std::isfinite( a10 ) );
-  MyAssert( std::isfinite( a11 ) );
-  MyAssert( std::isfinite( a12 ) );
-  MyAssert( std::isfinite( a20 ) );
-  MyAssert( std::isfinite( a21 ) );
-  MyAssert( std::isfinite( a22 ) );
+  ZgAssert( std::isfinite( a00 ) );
+  ZgAssert( std::isfinite( a01 ) );
+  ZgAssert( std::isfinite( a02 ) );
+  ZgAssert( std::isfinite( a10 ) );
+  ZgAssert( std::isfinite( a11 ) );
+  ZgAssert( std::isfinite( a12 ) );
+  ZgAssert( std::isfinite( a20 ) );
+  ZgAssert( std::isfinite( a21 ) );
+  ZgAssert( std::isfinite( a22 ) );
 
   // 2) Симметричность
-  MyAssert( std::abs( a01 - a10 ) <= symmetry_eps );
-  MyAssert( std::abs( a02 - a20 ) <= symmetry_eps );
-  MyAssert( std::abs( a12 - a21 ) <= symmetry_eps );
+  ZgAssert( std::abs( a01 - a10 ) <= symmetry_eps );
+  ZgAssert( std::abs( a02 - a20 ) <= symmetry_eps );
+  ZgAssert( std::abs( a12 - a21 ) <= symmetry_eps );
 
   // 3) Диагонали положительные
-  MyAssert( a00 > 0.0 );
-  MyAssert( a11 > 0.0 );
-  MyAssert( a22 > 0.0 );
+  ZgAssert( a00 > 0.0 );
+  ZgAssert( a11 > 0.0 );
+  ZgAssert( a22 > 0.0 );
 
   // 4) Критерий Сильвестра для SPD-матрицы
   // Первый главный минор
-  MyAssert( a00 > det_eps );
+  ZgAssert( a00 > det_eps );
 
   // Второй главный минор
   double det2x2 = a00 * a11 - a01 * a10;
-  MyAssert( det2x2 > det_eps );
+  ZgAssert( det2x2 > det_eps );
 
   // Полный determinant
   double det3x3 =
@@ -130,7 +132,7 @@ void validateInertiaTensor3x3_withAsserts( Matrix const& mat, double symmetry_ep
     - a01 * ( a10 * a22 - a12 * a20 )
     + a02 * ( a10 * a21 - a11 * a20 );
 
-  MyAssert( det3x3 > det_eps_small );
+  ZgAssert( det3x3 > det_eps_small );
 
   // 5) Очень грубая проверка, что матрица не почти вырождена
   double max_abs = std::max(
@@ -148,6 +150,6 @@ void validateInertiaTensor3x3_withAsserts( Matrix const& mat, double symmetry_ep
 
   double coeff = std::max( 1.0, max_abs * max_abs * max_abs );
   double scaled_det_eps = det_eps_small * coeff;
-  MyAssert( std::abs( det3x3 ) > scaled_det_eps );
+  ZgAssert( std::abs( det3x3 ) > scaled_det_eps );
 }
 

@@ -1,11 +1,13 @@
 #include "my_joint3d.h"
 #include "consts_phys.h"
 #include "rigid_object3d.h"
-#include <graphics/mygl.h>
-#include <math/common/base.h>
-#include <common/common_funcs.h>
-#include <common/color_funcs.h>
-#include "common/globals.h"
+
+#include <zygo/math/common/scalar.h>
+#include <zygo/math/common/color.h>
+#include <zygo/app/sim_clock.h>
+#include <zygogl/zygogl.h>
+
+extern SimClock g_sim;
 
 
 MyJoint3D::MyJoint3D(
@@ -142,8 +144,8 @@ bool MyJoint3D::solveAnchorVelocity( double dt ) // returns true, if still has e
 
   Vector3 dL = L_after - L_before;
   double len = dL.length();
-  MyAssert( isZero( len, BIG_EPSILON ) );
-  MyAssert( dL.isZeroVector( BIG_EPSILON ) );
+  ZgAssert( isZero( len, BIG_EPSILON ) );
+  ZgAssert( dL.isZeroVector( BIG_EPSILON ) );
 #endif
 
   return J_len > MIN_ERROR_FOR_J;
@@ -154,8 +156,8 @@ bool MyJoint3D::solveAxisVelocity( double dt ) // returns true, if still has err
   Vector3 aA = worldAxisA();
   Vector3 aB = worldAxisB();
 
-  MyAssert( aA.isNormalized() );
-  MyAssert( aB.isNormalized() );
+  ZgAssert( aA.isNormalized() );
+  ZgAssert( aB.isNormalized() );
 
   // Для шарнира +a и -a эквивалентны как ось.
   // Приводим в один "полушар".
@@ -198,6 +200,15 @@ bool MyJoint3D::solveAxisVelocity( double dt ) // returns true, if still has err
     double scale = ANGULAR_BETA * (c_len - POSITION_ANGULAR_SLOP) / (c_len * dt);
     bias1 = C1 * scale;
     bias2 = C2 * scale;
+
+    double bias_len = sqrt( sqr(bias1) + sqr(bias2) );
+
+    if ( bias_len > MAX_AXIS_BIAS_SPEED )
+    {
+      double s = MAX_AXIS_BIAS_SPEED / bias_len;
+      bias1 *= s;
+      bias2 *= s;
+    }
   }
 #else
   // Baumgarte bias
@@ -242,8 +253,8 @@ bool MyJoint3D::solveAxisVelocity( double dt ) // returns true, if still has err
 
   Vector3 dL = L_after - L_before;
   double len = dL.length();
-  MyAssert( isZero( len, BIG_EPSILON ) );
-  MyAssert( dL.isZeroVector( BIG_EPSILON ) );
+  ZgAssert( isZero( len, BIG_EPSILON ) );
+  ZgAssert( dL.isZeroVector( BIG_EPSILON ) );
 #endif
 
   return angular_implulse_len > MIN_ERROR_FOR_ANGULAR_IMPULSE;
@@ -255,7 +266,7 @@ bool MyJoint3D::solveAxisVelocity( double dt ) // returns true, if still has err
 bool MyJoint3D::solvePositionConstraint()
 {
   bool has_error = false;
-  //if ( solveAnchorPosition() ) has_error = true;
+  if ( solveAnchorPosition() ) has_error = true;
   //if ( solveAxisPosition  () ) has_error = true;
   return has_error;
 }
@@ -305,8 +316,8 @@ bool MyJoint3D::solveAxisPosition()
   Vector3 aA = worldAxisA();
   Vector3 aB = worldAxisB();
 
-  MyAssert( aA.isNormalized() );
-  MyAssert( aB.isNormalized() );
+  ZgAssert( aA.isNormalized() );
+  ZgAssert( aB.isNormalized() );
 
   if ( aA * aB < 0.0 )
     aB = -aB;
@@ -343,7 +354,7 @@ bool MyJoint3D::solveAxisPosition()
   return true;
 }
 
-void MyJoint3D::applyPositionImpulseAtWorldPoint(
+void MyJoint3D::applyPositionImpulseAtWorldPoint(  // TODO: use RigidObject3D::applyPositionImpulseAtWorldPoint()
   RigidObject3D& obj,
   const Vector3& impulse,
   const Vector3& world_point
@@ -367,10 +378,8 @@ void MyJoint3D::applyPositionImpulseAtWorldPoint(
 
   applyOrientationCorrection( obj, angular_correction );
 }
-#endif
 
-
-void MyJoint3D::applyOrientationCorrection( RigidObject3D& obj, const Vector3& small_angle )
+void MyJoint3D::applyOrientationCorrection( RigidObject3D& obj, const Vector3& small_angle ) // TODO: use RigidObject3D::applyOrientationCorrection
 {
   if ( obj.isStatic() )
     return;
@@ -390,6 +399,8 @@ void MyJoint3D::applyOrientationCorrection( RigidObject3D& obj, const Vector3& s
 
   obj.updateWorldInertia();
 }
+#endif
+
 
 Matrix MyJoint3D::computeAnchorEffectiveMass4(
   double invMassA,
@@ -448,6 +459,8 @@ Matrix MyJoint3D::computeAnchorEffectiveMass( const Vector3& rA, const Vector3& 
 // -------------------------------------------------------------------------------------------------
 void MyJoint3D::draw( double forces_length, double axis_length, double torque_visual_coef ) const
 {
+  return;
+
   Vector3 p1 = objA->localPointToWorld( local_anchor_A );
   Vector3 p2 = objB->localPointToWorld( local_anchor_B );
 
@@ -458,8 +471,8 @@ void MyJoint3D::draw( double forces_length, double axis_length, double torque_vi
 
   Vector3 normal_to_both_axis = axis1.crossProduct( axis2 );
 
-  MyGL::drawLine3( p1, p1 + axis1 * 2, makeColorLighter( objA->getColor() ) );
-  MyGL::drawLine3( p2, p2 + axis2 * 2, makeColorLighter( objB->getColor() ) );
-  MyGL::drawLine3( p, p + normal_to_both_axis * 10000, 0x4444dd );
+  gl::drawLine3( p1, p1 + axis1 * 2, makeColorLighter( objA->getColor() ) );
+  gl::drawLine3( p2, p2 + axis2 * 2, makeColorLighter( objB->getColor() ) );
+  gl::drawLine3( p, p + normal_to_both_axis * 10000, 0x4444dd );
 }
 

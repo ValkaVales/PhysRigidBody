@@ -1,8 +1,9 @@
 #include "motor_joint_controller.h"
-#include <math/common/base.h>
-#include <common/common_funcs.h>
 #include "../physics_engine/consts.h"
 #include "../physics_engine/consts_phys.h"
+
+#include <zygo/core/assert.h>
+#include <zygo/math/common/scalar.h>
 
 
 // gains
@@ -27,7 +28,7 @@ MotorJointController::MotorJointController( MyJoint3D& joint, JointLimits limits
 
   //, cur_torque ( 0.0 )
 {
-  MyAssert( this->total_max_velocity > BIG_EPSILON );
+  ZgAssert( this->total_max_velocity > BIG_EPSILON );
 }
 
 double MotorJointController::curPosDeg() const

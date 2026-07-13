@@ -1,8 +1,8 @@
 #include "my_joint3d.h"
 #include "consts_phys.h"
 #include "rigid_object3d.h"
-#include <common/common_funcs.h>
-#include <math/common/base.h>
+
+#include <zygo/math/common/scalar.h>
 
 
 const double ANGLE_LIMIT_BETA             = 0.1;

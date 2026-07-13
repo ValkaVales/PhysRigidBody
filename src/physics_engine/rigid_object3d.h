@@ -1,8 +1,12 @@
 #pragma once
 
 #include "shapes/shape_base.h"
-#include "math/matrix/matrix.h"
+#include <zygo/math/matrix/matrix.h>
+#include <zygo/math/quaternion/quaternion.h>
 #include <memory>
+#include <vector>
+
+using namespace zygo;
 
 
 class RigidObject3D
@@ -18,6 +22,9 @@ private:
   Vector3 speed;
   Vector3 angular_speed;    // world-space angular velocity
   //Vector3 angular_momentum; // world-space angular momentum
+
+  //Vector3 force_accum;
+  //Vector3 torque_accum;
 
   double total_mass;
   double inv_mass;
@@ -39,13 +46,20 @@ public:
   RigidObject3D& operator=( RigidObject3D const & ) = delete;
 
   void clearGeometry();
-  void rebuildPhysicalParameters(); // should be called only once!
+  void rebuildPhysicalParameters(); // should be called only once, after all objects have been created
 
   void normalizeQuaternion();
   void updateWorldInertia();
 
   inline bool isStatic() const { return inv_mass == 0.0; }
 
+  // Гравитация/внешние силы: добавляет ускорение к линейной скорости.
+  void applyGravity( Vector3 const & gravity, double dt );
+
+  // Обратная эффективная масса J·M⁻¹·Jᵀ вдоль направления dir (единичного) в мировой точке world_point. Для контактного solver-а.
+  double invEffectiveMassAlong( Vector3 const& world_point, Vector3 const& dir ) const;
+
+  //
   void addBoxBySegment(
     double mass_gramms,
     Vector3 p1_mm,
@@ -87,20 +101,23 @@ public:
     double diameter_mm
   );
 
-  void addAngularSpeed( Vector3 const& angular_speed_addon );
-
+  //
   uint getColor() const { return color; }
 
-  Vector3 localPointToWorld ( const Vector3& pLocal ) const;
-  Vector3 worldPointToLocal ( const Vector3& p_world ) const;
-  Vector3 localDirToWorld   ( const Vector3& dirLocal ) const;
-  Vector3 pointVelocityWorld( const Vector3& worldPoint ) const;
+  //
+  void addAngularSpeed( Vector3 const& angular_speed_addon );
+
+  Vector3 localPointToWorld ( Vector3 const& point_local ) const;
+  Vector3 worldPointToLocal ( Vector3 const& point_world ) const;
+  Vector3 localDirToWorld   ( Vector3 const& dir_local ) const;
+  Vector3 pointVelocityWorld( Vector3 const& point_world ) const;
 
   Vector3 worldVectorToLocal( Vector3 const& v ) const;
   Vector3 localVectorToWorld( Vector3 const& v ) const;
 
-  void applyImpulseAtWorldPoint( const Vector3& impulse, const Vector3& world_point );
-  void applyAngularImpulse( const Vector3& angular_impulse );
+  void applyPositionImpulseAtWorldPoint( Vector3 const& impulse, Vector3 const& world_point );
+  void applyImpulseAtWorldPoint        ( Vector3 const& impulse, Vector3 const & world_point );
+  void applyAngularImpulse( Vector3 const & angular_impulse );
   void integrateVelocities( double dt );
 
   inline double getMass() const { return total_mass; }
@@ -117,5 +134,7 @@ private:
   void addShape( ShapeBase* shape );
 
   void syncAngularMomentumFromAngularSpeed();
+
+  void applyOrientationCorrection( Vector3 const& small_angle );
 };
 

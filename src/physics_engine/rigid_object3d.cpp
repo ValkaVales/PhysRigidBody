@@ -1,8 +1,9 @@
 #include "rigid_object3d.h"
-#include "math/common/base.h"
-#include <common/common_funcs.h>
-#include <graphics/mygl.h>
 #include "helper_phys_funcs.h"
+#include "consts_phys.h"
+
+#include <zygo/math/common/scalar.h>
+#include <zygogl/zygogl.h>
 
 
 RigidObject3D::RigidObject3D( uint color )
@@ -59,30 +60,30 @@ void RigidObject3D::updateWorldInertia()
   syncAngularMomentumFromAngularSpeed();
 }
 
-Vector3 RigidObject3D::localPointToWorld( const Vector3& pLocal ) const
+Vector3 RigidObject3D::localPointToWorld( Vector3 const& point_local ) const
 {
-  return center_of_mass_pos + rotation_quaternion.rotateVector3( pLocal );
+  return center_of_mass_pos + rotation_quaternion.rotateVector3( point_local );
 }
 
-Vector3 RigidObject3D::worldPointToLocal( const Vector3& p_world ) const
+Vector3 RigidObject3D::worldPointToLocal( Vector3 const& point_world ) const
 {
-  return rotation_quaternion.rotateInverseVector3( p_world - center_of_mass_pos );
+  return rotation_quaternion.rotateInverseVector3( point_world - center_of_mass_pos );
 }
 
-Vector3 RigidObject3D::localDirToWorld( const Vector3& dirLocal ) const
+Vector3 RigidObject3D::localDirToWorld( Vector3 const& dir_local ) const
 {
-  return rotation_quaternion.rotateVector3( dirLocal );
+  return rotation_quaternion.rotateVector3( dir_local );
 }
 
-Vector3 RigidObject3D::pointVelocityWorld( const Vector3& worldPoint ) const
+Vector3 RigidObject3D::pointVelocityWorld( Vector3 const& point_world ) const
 {
-  Vector3 r = worldPoint - center_of_mass_pos;
+  Vector3 r = point_world - center_of_mass_pos;
   return speed + angular_speed.crossProduct( r );
 }
 
 Vector3 RigidObject3D::worldVectorToLocal( Vector3 const& v ) const
 {
-  //return rotation_quaternion.rotateInverseVector3( v );
+  //return rotation_quaternion.rotateInverseVector3( v ); // TODO: check
   return rotation_quaternion.getConjugate().rotateVector3( v );
 }
 Vector3 RigidObject3D::localVectorToWorld( Vector3 const& v ) const
@@ -91,7 +92,25 @@ Vector3 RigidObject3D::localVectorToWorld( Vector3 const& v ) const
 }
 
 
-void RigidObject3D::applyImpulseAtWorldPoint( const Vector3& impulse, const Vector3& world_point )
+void RigidObject3D::applyPositionImpulseAtWorldPoint( Vector3 const& impulse, Vector3 const& world_point )
+{
+  if ( isStatic() )
+    return;
+
+  Vector3 r = world_point - center_of_mass_pos;
+
+  // Псевдо-импульс позиции: двигает позицию, но НЕ меняет speed.
+  center_of_mass_pos += impulse * inv_mass;
+
+  Vector3 moment_of_impulse = r.crossProduct( impulse );
+  Vector3 angular_correction = inertia_tensor_world_inv.multiplyByVector3( moment_of_impulse );
+
+  angular_correction.limitLength( MAX_POSITION_ANGULAR_CORRECTION );
+
+  applyOrientationCorrection( angular_correction );
+}
+
+void RigidObject3D::applyImpulseAtWorldPoint( Vector3 const& impulse, Vector3 const& world_point )
 {
   if ( isStatic() )
     return;
@@ -104,7 +123,31 @@ void RigidObject3D::applyImpulseAtWorldPoint( const Vector3& impulse, const Vect
   applyAngularImpulse( angular_impulse );
 }
 
-void RigidObject3D::applyAngularImpulse( const Vector3& angular_impulse )
+void RigidObject3D::applyOrientationCorrection( Vector3 const& small_angle )
+{
+  if ( isStatic() )
+    return;
+
+  double angle = small_angle.length();
+  if ( angle < PHYS_EPSILON )
+    return;
+
+  Vector3 axis = small_angle / angle;
+
+#if 1
+  Quaternion dq = Quaternion::calcRotationQuaternion( axis, angle );
+
+  rotation_quaternion = dq.crossProduct( rotation_quaternion );
+  rotation_quaternion.normalize();
+#else
+  rotation_quaternion.rotateInPlane( axis, angle ); // TODO: check!
+  rotation_quaternion.normalize();
+#endif
+
+  updateWorldInertia();
+}
+
+void RigidObject3D::applyAngularImpulse( Vector3 const& angular_impulse )
 {
   if ( isStatic() )
     return;
@@ -123,7 +166,7 @@ void RigidObject3D::applyAngularImpulse( const Vector3& angular_impulse )
 
 void RigidObject3D::addAngularSpeed( Vector3 const& angular_speed_addon )
 {
-  MyAssert( initialized );
+  ZgAssert( initialized );
 
   angular_speed += angular_speed_addon;
   syncAngularMomentumFromAngularSpeed();
@@ -133,6 +176,26 @@ void RigidObject3D::syncAngularMomentumFromAngularSpeed()
 {
   // angular_momentum is not used, so its calculation is commented.
   //angular_momentum = inertia_tensor_world.multiplyByVector3( angular_speed );
+}
+
+void RigidObject3D::applyGravity( Vector3 const& gravity, double dt )
+{
+  if ( isStatic() )
+    return;
+
+  speed += gravity * dt;
+}
+
+double RigidObject3D::invEffectiveMassAlong( Vector3 const& world_point, Vector3 const& dir ) const
+{
+  if ( isStatic() )
+    return 0.0;
+
+  Vector3 r     = world_point - center_of_mass_pos;
+  Vector3 rxd   = r.crossProduct( dir );
+  Vector3 I_rxd = inertia_tensor_world_inv.multiplyByVector3( rxd );
+
+  return inv_mass + rxd * I_rxd; // dot
 }
 
 
@@ -156,7 +219,7 @@ void RigidObject3D::calcMass_and_localCenterOfMass()
     mass_sum += m;
   }
 
-  MyAssert( mass_sum > BIG_EPSILON );
+  ZgAssert( mass_sum > BIG_EPSILON );
 
   center_of_mass_pos /= mass_sum;
 
@@ -168,9 +231,9 @@ void RigidObject3D::calcMass_and_localCenterOfMass()
   }
 }
 
-void RigidObject3D::rebuildPhysicalParameters() // should be called only once!
+void RigidObject3D::rebuildPhysicalParameters() // should be called only once, after all objects have been created
 {
-  MyAssert( !initialized );
+  ZgAssert( !initialized );
   initialized = true;
 
   total_mass  = 0.0;
@@ -255,11 +318,10 @@ void RigidObject3D::calcThisObjectMainPhysicalParameters(
   angular_momentum = orbital_angular_momentum + spin_angular_momentum;
 
   // 3. Кинетическая энергия
-  double translational_energy =
-    NUMBER_HALF * total_mass * speed.lengthSqr();
+  double translational_energy = REAL_HALF * total_mass * speed.lengthSqr();
 
   Vector3 Iw = inertia_tensor_world.multiplyByVector3( angular_speed );
-  double rotational_energy = NUMBER_HALF * (angular_speed * Iw); // dot product
+  double rotational_energy = REAL_HALF * (angular_speed * Iw); // dot product
 
   kinetic_energy = translational_energy + rotational_energy;
 }

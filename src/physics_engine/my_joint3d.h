@@ -1,13 +1,16 @@
 #pragma once
 
-#include "math/vector/vector3.h"
-#include "math/matrix/matrix.h"
+#include <zygo/math/vector/vec3.h>
+#include <zygo/math/matrix/matrix.h>
 #include "structs.h"
+
+using namespace zygo;
+
 
 class RigidObject3D;
 
 #define USE_VELOCITY_SOLVER
-//#define USE_POSITION_SOLVER
+#define USE_POSITION_SOLVER
 #define DEBUG_CONSERVATION_CHECKS // проверка сохранения L в anchor/axis (только debug)
 
 
@@ -121,11 +124,11 @@ private:
     const Vector3& impulse,
     const Vector3& world_point
   );
+
+  static void applyOrientationCorrection( RigidObject3D& obj, const Vector3& smallAngle );
 #endif
 
   bool solveMotorVelocityConstraint( double dt );
-
-  static void applyOrientationCorrection( RigidObject3D& obj, const Vector3& smallAngle );
 
   //Matrix computeAnchorEffectiveMass( const Vector3& rA, const Vector3& rB ) const;
 

@@ -1,6 +1,6 @@
 #include "shape_cylinder.h"
-#include <math/common/base.h>
-#include <graphics/mygl.h>
+#include <zygo/math/common/scalar.h>
+#include <zygogl/zygogl.h>
 
 
 ShapeCylinder::ShapeCylinder( double mass, Vector3 const& local_pos, Vector3 const& size, Quaternion const& local_rot, uint color )
@@ -16,14 +16,27 @@ Matrix ShapeCylinder::calcLocalInertiaTensorForPart() const
 
   double m = mass;
 
-  double L = size.x;
-  double r = size.y;
+  // size.x = height
+  // size.y = radius
+  //
+  // Текущий RigidObject3D::addCylinderBySegment() строит local_rot так, что ось цилиндра совпадает с локальной осью Z.
+  const double L = size.x;
+  const double r = size.y;
 
-  double r2 = sqr( r );
+  ZgAssert( m > BIG_EPSILON );
+  ZgAssert( L > BIG_EPSILON );
+  ZgAssert( r > BIG_EPSILON );
 
-  double Ixx = 0.5 * m * r2;
-  double Iyy = m * ( 3.0 * r2 + L * L ) / 12.0;
-  double Izz = Iyy;
+  const double r2 = sqr( r );
+  const double L2 = sqr( L );
+
+  // Сплошной однородный цилиндр с осью вдоль Z:
+  //
+  // Izz — вокруг собственной продольной оси цилиндра.
+  // Ixx, Iyy — вокруг поперечных осей через центр масс.
+  const double Ixx = m * ( 3.0 * r2 + L2 ) / 12.0;
+  const double Iyy = Ixx;
+  const double Izz = 0.5 * m * r2;
 
   I.setAt( 0, Ixx );
   I.setAt( 4, Iyy );
@@ -38,6 +51,6 @@ void ShapeCylinder::draw( Vector3 const& obj_world_pos, Quaternion const& obj_wo
   Quaternion world_rot = calcWorldRotation( obj_world_rot );
 
   // size_x = height, size_y = radius
-  MyGL::drawCylinder( world_center, world_rot, size.y, size.x, color, 20 );
+  gl::drawCylinder( world_center, world_rot, size.y, size.x, color, 20 );
 }
 

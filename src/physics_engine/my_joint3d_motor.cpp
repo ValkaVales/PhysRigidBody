@@ -1,7 +1,8 @@
 #include "my_joint3d.h"
 #include "consts_phys.h"
-#include <math/common/base.h>
 #include "rigid_object3d.h"
+
+#include <zygo/math/common/scalar.h>
 
 // ERP-like coefficient for position motor.
 // Fraction of angle error we try to remove per simulation step.
@@ -45,7 +46,9 @@ void MyJoint3D::disableMotor()
 
 void MyJoint3D::prepareVelocitySolve()
 {
-  accumulated_motor_impulse = 0.0;
+  accumulated_motor_impulse       = 0.0;
+  accumulated_lower_limit_impulse = 0.0;
+  accumulated_upper_limit_impulse = 0.0;
 }
 
 
@@ -104,7 +107,7 @@ bool MyJoint3D::solveMotorVelocityConstraint( double dt )
   objA->applyAngularImpulse( -angular_impulse );
   objB->applyAngularImpulse(  angular_impulse );
 
-  return fabs( lambda ) > MIN_MOTOR_IMPULSE;
+  return false;//!! fabs( lambda ) > MIN_MOTOR_IMPULSE;
 }
 
 /*

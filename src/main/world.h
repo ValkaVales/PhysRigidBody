@@ -1,11 +1,12 @@
 #pragma once
 
 #include <vector>
-#include "input/keyboard.h"
-#include "graphics/debug_objects/time_diagram.h"
-#include "graphics/debug_objects/time_diagram_multi.h"
+#include <zygogl/input/keyboard.h>
+#include <zygogl/debug/time_diagram.h>
 #include "simple_robots_for_test/robot1_simple.h"
-#include "robots/robot2_dog.h"
+#include "robots/robot_dog.h"
+#include "physics_engine/physics_world.h"
+#include "physics_engine/terrain.h"
 
 const int X1 = -500;
 const int X2 =  500;
@@ -17,8 +18,10 @@ const int RND_VECTOR_CAPACITY = 20;
 const double RND_MEAN = 10.0;
 const double RND_SIGMA = 3.0;
 
+using namespace zygo;
 
-class World : public KeyCallback
+
+class World : public gl::KeyCallback
 {
 private:
   struct MinMaxCur
@@ -34,6 +37,10 @@ private:
   };
 
 private:
+  FlatGround terrain;
+  //HeightField terrain;
+  PhysicsWorld phys_world;
+
   //Robot1 robot1;
   Robot2Dog robot1;
 
@@ -41,9 +48,13 @@ private:
   MinMaxCur minmax_linear_momentum;
   MinMaxCur minmax_angular_momentum;
 
-  TimeDiagram energy_diagram;
-  TimeDiagramMulti linear_momentum_diagram;
-  TimeDiagramMulti angular_momentum_diagram;
+  gl::TimeDiagram::Params params_energy_diagram;
+  gl::TimeDiagram::Params params_linear_momentum_diagram;
+  gl::TimeDiagram::Params params_angular_momentum_diagram;
+
+  gl::TimeDiagram energy_diagram;
+  gl::TimeDiagram linear_momentum_diagram;
+  gl::TimeDiagram angular_momentum_diagram;
 
   //TimeDiagramMulti dbg_pA_diagram;
   //TimeDiagramMulti dbg_speed1_diagram;
@@ -61,10 +72,10 @@ public:
   void processTick( double dt );
 
   //
-  ComplexObject3D::SolverIterationStatistics const& velocitySolverStatistics() const { return robot1.velocitySolverStatistics(); }
-  ComplexObject3D::SolverIterationStatistics const& positionSolverStatistics() const { return robot1.positionSolverStatistics(); }
+  SolverIterationStatistics const& velocitySolverStatistics() const { return phys_world.velocitySolverStatistics(); }
+  SolverIterationStatistics const& positionSolverStatistics() const { return phys_world.positionSolverStatistics(); }
 
-  inline long long totalCalcTime() const { return robot1.totalCalcTime(); }
+  inline long long totalCalcTime() const { return phys_world.totalCalcTime(); }
 
   inline double maxEnergy () const { return minmax_kinetic_energy.max; }
   inline double minEnergy () const { return minmax_kinetic_energy.min; }

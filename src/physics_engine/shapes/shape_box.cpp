@@ -1,6 +1,6 @@
 #include "shape_box.h"
-#include <math/common/base.h>
-#include <graphics/mygl.h>
+#include <zygo/math/common/scalar.h>
+#include <zygogl/zygogl.h>
 
 
 ShapeBox::ShapeBox( double mass, Vector3 const& local_pos, Vector3 const& size, Quaternion const& local_rot, uint color )
@@ -39,6 +39,6 @@ void ShapeBox::draw( Vector3 const& obj_world_pos, Quaternion const& obj_world_r
   Vector3 world_center = calcWorldCenterOfMass( obj_world_pos, obj_world_rot );
   Quaternion world_rot = calcWorldRotation( obj_world_rot );
 
-  MyGL::drawBox( world_center, world_rot, size.x, size.y, size.z, color );
+  gl::drawBox( world_center, world_rot, size.x, size.y, size.z, color );
 }
 

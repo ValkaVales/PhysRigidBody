@@ -1,6 +1,9 @@
 #include "structs.h"
-#include <common/common_funcs.h>
-#include <math/common/base.h>
+#include <zygo/math/common/scalar.h>
+#include <zygo/math/common/angle.h>
+#include <zygo/core/assert.h>
+
+using namespace zygo;
 
 
 // --------------------------------------------------------------------------------- JointLimits
@@ -14,9 +17,9 @@ JointLimits::JointLimits( double min_angle_deg, double max_angle_deg )
   : min_angle_rad ( DEG2RAD( min_angle_deg ) )
   , max_angle_rad ( DEG2RAD( max_angle_deg ) )
 {
-  MyAssert( isGreater( max_angle_rad, min_angle_rad ) );
-  MyAssert( checkAngle180( min_angle_rad ) ); // angle >= -PI && angle <= PI
-  MyAssert( checkAngle180( max_angle_rad ) ); // angle >= -PI && angle <= PI
+  ZgAssert( isGreater( max_angle_rad, min_angle_rad ) );
+  ZgAssert( checkAngle180( min_angle_rad ) ); // angle >= -PI && angle <= PI
+  ZgAssert( checkAngle180( max_angle_rad ) ); // angle >= -PI && angle <= PI
 }
 
 bool JointLimits::insideLimits( double angle ) const
@@ -50,8 +53,8 @@ JointAngles::JointAngles( double q0_deg, double q1_deg, double q2_deg )
   , q1 ( DEG2RAD( q1_deg ) )
   , q2 ( DEG2RAD( q2_deg ) )
 {
-  MyAssert( checkAngle180( q0 ) );
-  MyAssert( checkAngle180( q1 ) );
-  MyAssert( checkAngle180( q2 ) );
+  ZgAssert( checkAngle180( q0 ) );
+  ZgAssert( checkAngle180( q1 ) );
+  ZgAssert( checkAngle180( q2 ) );
 }
 

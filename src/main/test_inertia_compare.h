@@ -1,6 +1,8 @@
 #pragma once
 
-#include <common/typedefs.h>
+#include <zygo/core/types.h>
+
+using namespace zygo;
 
 
 void testCompareRodInertias( int N, u32 seed = 123456u );

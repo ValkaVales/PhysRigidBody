@@ -24,9 +24,6 @@
     <ClCompile Include="src\main\world.cpp">
       <Filter>main</Filter>
     </ClCompile>
-    <ClCompile Include="src\robots\robot2_dog_leg.cpp">
-      <Filter>robots</Filter>
-    </ClCompile>
     <ClCompile Include="src\main\test_inertia_compare.cpp">
       <Filter>main</Filter>
     </ClCompile>
@@ -34,9 +31,6 @@
       <Filter>robots</Filter>
     </ClCompile>
     <ClCompile Include="src\robots\leg_kinematics.cpp">
-      <Filter>robots</Filter>
-    </ClCompile>
-    <ClCompile Include="src\robots\robot2_goal_points.cpp">
       <Filter>robots</Filter>
     </ClCompile>
     <ClCompile Include="src\robots\gait_generator.cpp">
@@ -69,9 +63,6 @@
     <ClCompile Include="src\simple_robots_for_test\robot1_simple.cpp">
       <Filter>simple_robots_for_test</Filter>
     </ClCompile>
-    <ClCompile Include="src\robots\robot2_dog.cpp">
-      <Filter>robots</Filter>
-    </ClCompile>
     <ClCompile Include="src\physics_engine\shapes\shape_base.cpp">
       <Filter>physics_engine\shapes</Filter>
     </ClCompile>
@@ -90,13 +81,25 @@
     <ClCompile Include="src\physics_engine\my_joint3d_motor.cpp">
       <Filter>physics_engine</Filter>
     </ClCompile>
+    <ClCompile Include="src\robots\robot_dog.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\robot_dog_leg.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\robot_dog_leg_goalpoints.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\physics_world.cpp">
+      <Filter>physics_engine</Filter>
+    </ClCompile>
+    <ClCompile Include="src\physics_engine\terrain.cpp">
+      <Filter>physics_engine</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\main\world.h">
       <Filter>main</Filter>
-    </ClInclude>
-    <ClInclude Include="src\robots\robot2_dog_leg.h">
-      <Filter>robots</Filter>
     </ClInclude>
     <ClInclude Include="src\main\test_inertia_compare.h">
       <Filter>main</Filter>
@@ -131,9 +134,6 @@
     <ClInclude Include="src\simple_robots_for_test\robot1_simple.h">
       <Filter>simple_robots_for_test</Filter>
     </ClInclude>
-    <ClInclude Include="src\robots\robot2_dog.h">
-      <Filter>robots</Filter>
-    </ClInclude>
     <ClInclude Include="src\physics_engine\shapes\shape_base.h">
       <Filter>physics_engine\shapes</Filter>
     </ClInclude>
@@ -150,6 +150,21 @@
       <Filter>physics_engine\shapes</Filter>
     </ClInclude>
     <ClInclude Include="src\physics_engine\consts_phys.h">
+      <Filter>physics_engine</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\robot_dog.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\robot_dog_leg.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\contact_point.h">
+      <Filter>physics_engine</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\physics_world.h">
+      <Filter>physics_engine</Filter>
+    </ClInclude>
+    <ClInclude Include="src\physics_engine\terrain.h">
       <Filter>physics_engine</Filter>
     </ClInclude>
   </ItemGroup>

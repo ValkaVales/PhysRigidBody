@@ -1,13 +1,21 @@
 #pragma once
 
-#include "math/vector/vector3.h"
+#include <zygo/math/vector/vec3.h>
 #include <array>
+
+using namespace zygo;
 
 
 enum class DogGaitType
 {
-  CRAWL,
-  WALK,
+  CRAWL1,
+  CRAWL2,
+  CRAWL3,
+  CRAWL4,
+  WALK1,
+  WALK2,
+  WALK3,
+  WALK4,
   TROT,
   GALLOP
 };
@@ -52,6 +60,9 @@ struct GaitParams
 
   double neutral_x;     // м, базовая точка ноги вперёд/назад
   double neutral_y;     // м, базовая точка ноги вбок
+  
+  double lateral_sway_amp;      // м, амплитуда бокового перевала корпуса
+  double longitudinal_sway_amp; // м, амплитуда продольного перевала
 };
 
 
@@ -84,8 +95,6 @@ public:
   ) const;
 
 private:
-  static double wrapSigned01( double x );
-
   static GaitParams makeGaitParams( DogGaitType type );
   static GaitParams blendGaitParams(
     GaitParams const& a,
@@ -172,5 +181,8 @@ private:
 
   static double parabola01( double t );
   static double skewedBump01( double t, double peak_pos );
-  static Vector3 lerpVector3( Vector3 const& a, Vector3 const& b, double t );
+
+private:
+  Vector3 getBodyShift( double global_time, GaitCommand const& cmd ) const;
+  static double swaySwingWeight( double local_phase );
 };

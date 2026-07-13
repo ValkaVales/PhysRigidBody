@@ -1,6 +1,9 @@
 #pragma once
 
-#include <math/quaternion/quaternion.h>
+#include <zygo/math/quaternion/quaternion.h>
+#include <zygo/math/matrix/matrix.h>
+
+using namespace zygo;
 
 
 void buildSegmentBasis(

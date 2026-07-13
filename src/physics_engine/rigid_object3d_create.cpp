@@ -1,12 +1,13 @@
 #include "rigid_object3d.h"
-#include "math/common/base.h"
-#include <common/common_funcs.h>
 #include "helper_phys_funcs.h"
 #include "shapes/shape_box.h"
 #include "shapes/shape_capsule.h"
 #include "shapes/shape_cylinder.h"
 #include "shapes/shape_sphere.h"
 #include "consts.h"
+
+#include <zygo/core/assert.h>
+#include <zygo/math/common/scalar.h>
 #include <memory>
 
 
@@ -33,9 +34,9 @@ void RigidObject3D::addBoxBySegment(
   Vector3 center = (p1 + p2) * 0.5;
   double length = (p2 - p1).length();
 
-  MyAssert( length > BIG_EPSILON );
-  MyAssert( width  > BIG_EPSILON );
-  MyAssert( height > BIG_EPSILON );
+  ZgAssert( length > BIG_EPSILON );
+  ZgAssert( width  > BIG_EPSILON );
+  ZgAssert( height > BIG_EPSILON );
 
   Vector3 xAxis, yAxis, zAxis;
   buildSegmentBasis( p1, p2, xAxis, yAxis, zAxis );
@@ -65,9 +66,9 @@ void RigidObject3D::addCapsuleBySegment(
   double full_len = (p2 - p1).length();
   double cylinder_len = full_len - 2.0 * radius;
 
-  MyAssert( full_len > BIG_EPSILON );
-  MyAssert( radius > BIG_EPSILON );
-  MyAssert( cylinder_len > BIG_EPSILON );
+  ZgAssert( full_len > BIG_EPSILON );
+  ZgAssert( radius > BIG_EPSILON );
+  ZgAssert( cylinder_len > BIG_EPSILON );
 
   Vector3 xAxis, yAxis, zAxis;
   buildSegmentBasis( p1, p2, xAxis, yAxis, zAxis );
@@ -75,6 +76,7 @@ void RigidObject3D::addCapsuleBySegment(
   Quaternion q = buildQuaternionFromAxes( xAxis, yAxis, zAxis );
 
   addShape( new ShapeCapsule( mass, center, cylinder_len, radius, q, color ) );
+  //addShape( new ShapeCylinder( mass, center, Vector3( cylinder_len, radius, radius ), q, color ) );
 }
 
 void RigidObject3D::addBoxByDiagonal(
@@ -92,9 +94,9 @@ void RigidObject3D::addBoxByDiagonal(
   double width  = fabs( p2.y - p1.y );
   double height = fabs( p2.z - p1.z );
 
-  MyAssert( length > BIG_EPSILON );
-  MyAssert( width  > BIG_EPSILON );
-  MyAssert( height > BIG_EPSILON );
+  ZgAssert( length > BIG_EPSILON );
+  ZgAssert( width  > BIG_EPSILON );
+  ZgAssert( height > BIG_EPSILON );
 
   Vector3 size( length, width, height );
 
@@ -115,7 +117,7 @@ void RigidObject3D::addVerticalPlate(
   p2 /= MILLIMETERS_IN_METER;
   width  /= MILLIMETERS_IN_METER;
 
-  MyAssert( width > BIG_EPSILON );
+  ZgAssert( width > BIG_EPSILON );
 
   Vector3 a = p1;
   Vector3 b = p2;
@@ -132,8 +134,8 @@ void RigidObject3D::addVerticalPlate(
 
   // Для вертикальной пластины диагональ лицевой стороны должна иметь
   // и вертикальную, и горизонтальную составляющую.
-  MyAssert( height    > BIG_EPSILON );
-  MyAssert( horiz_len > BIG_EPSILON );
+  ZgAssert( height    > BIG_EPSILON );
+  ZgAssert( horiz_len > BIG_EPSILON );
 
   // Локальные оси бокса:
   // ex - вдоль горизонтальной стороны пластины
@@ -161,34 +163,7 @@ void RigidObject3D::addVerticalPlate(
   addShape( new ShapeBox( mass, center, size, q, color ) );
 }
 
-#if 0
-void RigidObject3D::addCylinderBySegment(
-  double mass,
-  Vector3 p1,
-  Vector3 p2,
-  double diameter
-)
-{
-  mass /= GRAMM_IN_KG;
-  p1 /= MILLIMETERS_IN_METER;
-  p2 /= MILLIMETERS_IN_METER;
-  diameter /= MILLIMETERS_IN_METER;
 
-  Vector3 center = (p1 + p2) * 0.5;
-  double height = (p2 - p1).length();
-
-  MyAssert( height > BIG_EPSILON );
-  MyAssert( diameter > BIG_EPSILON );
-
-  Vector3 xAxis, yAxis, zAxis;
-  buildSegmentBasis( p1, p2, xAxis, yAxis, zAxis );
-
-  Quaternion q = buildQuaternionFromAxes( xAxis, yAxis, zAxis );
-
-  Vector3 size( height, diameter * 0.5, 0.0 );
-  addShape( new ShapeCylinder( mass, center, size, q, color ) );
-}
-#else
 void RigidObject3D::addCylinderBySegment(
   double mass,
   Vector3 p1,
@@ -204,8 +179,8 @@ void RigidObject3D::addCylinderBySegment(
   Vector3 axis = p2 - p1;
   double height = axis.length();
 
-  MyAssert( height > BIG_EPSILON );
-  MyAssert( diameter > BIG_EPSILON );
+  ZgAssert( height > BIG_EPSILON );
+  ZgAssert( diameter > BIG_EPSILON );
 
   Vector3 ez = axis / height;   // локальная Z цилиндра в мире
 
@@ -235,7 +210,6 @@ void RigidObject3D::addCylinderBySegment(
   Vector3 size( height, diameter * 0.5, 0.0 );
   addShape( new ShapeCylinder( mass, center, size, q, color ) );
 }
-#endif
 
 void RigidObject3D::addSphere(
   double mass,

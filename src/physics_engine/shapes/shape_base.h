@@ -1,7 +1,10 @@
 #pragma once
 
-#include "math/quaternion/quaternion.h"
+#include <zygo/math/quaternion/quaternion.h>
 #include "../consts.h"
+
+using namespace zygo;
+
 
 enum class ShapeType
 {

@@ -1,6 +1,6 @@
 #include "leg_kinematics.h"
-#include <common/common_funcs.h>
-#include <math/common/base.h>
+#include <zygo/math/common/scalar.h>
+#include <zygo/math/common/angle.h>
 #include <math.h>
 #include "../physics_engine/consts.h"
 
@@ -138,8 +138,9 @@ bool LegKinematics::inverse(
       double q1_deg = RAD2DEG( q.q1 );
       double q2_deg = RAD2DEG( q.q2 );
 
-      //if ( !isInsideLimits( q ) )
-      //  continue;
+      if ( !isInsideLimits( q ) )
+        continue;
+
       double angles_error = calcAnglesError( q );
 
       Vector3 p2 = forward( q );
@@ -211,6 +212,7 @@ int LegKinematics::solvePlanarIK_BothBranches(
     };
 
   addSolution( q2a );
+  //addSolution( q2b );
 
   // Если это почти та же самая ветка (например, почти полностью выпрямленная нога), вторую не дублируем
   if ( fabs( q2b - q2a ) > 1e-9 )

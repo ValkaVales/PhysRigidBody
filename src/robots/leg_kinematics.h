@@ -1,7 +1,10 @@
 #pragma once
 
 #include "../physics_engine/structs.h"
-#include <math/vector/vector3.h>
+#include "../physics_engine/consts.h"
+#include <zygo/math/vector/vec3.h>
+
+using namespace zygo;
 
 
 class LegKinematics
@@ -28,6 +31,10 @@ public:
   Vector3 const& hipOffset() const { return hip_offset; }
   double thighLen() const { return thigh_len; }
   double shinLen () const { return shin_len; }
+
+  Vector3 hipOffsetMm() const { return hip_offset * MILLIMETERS_IN_METER; }
+  double thighLenMm() const { return thigh_len * MILLIMETERS_IN_METER; }
+  double shinLenMm () const { return shin_len * MILLIMETERS_IN_METER; }
 
   Vector3 forward( JointAngles const& q ) const;
 

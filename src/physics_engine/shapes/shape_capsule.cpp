@@ -1,7 +1,6 @@
 #include "shape_capsule.h"
-#include <math/common/base.h>
-#include <graphics/mygl.h>
-#include <common/common_funcs.h>
+#include <zygo/math/common/scalar.h>
+#include <zygogl/zygogl.h>
 
 
 ShapeCapsule::ShapeCapsule( double mass, Vector3 const& local_pos, double cylinder_len, double radius, Quaternion const& local_rot, uint color )
@@ -45,16 +44,16 @@ Matrix ShapeCapsule::calcLocalInertiaTensorForPart() const
   const double r = size.x;   // radius
   const double L = size.z;   // cylinder length
 
-  MyAssert( m > BIG_EPSILON );
-  MyAssert( r > BIG_EPSILON );
-  MyAssert( L > BIG_EPSILON );
+  ZgAssert( m > BIG_EPSILON );
+  ZgAssert( r > BIG_EPSILON );
+  ZgAssert( L > BIG_EPSILON );
 
   // Объёмы частей
   const double Vc = PI * r * r * L;                 // цилиндр
   const double Vh = ( 2.0 / 3.0 ) * PI * r * r * r; // одна полусфера
   const double Vtotal = Vc + 2.0 * Vh;
 
-  MyAssert( Vtotal > BIG_EPSILON );
+  ZgAssert( Vtotal > BIG_EPSILON );
 
   // Массы частей при одинаковой плотности
   const double mc = m * ( Vc / Vtotal );   // масса цилиндра
@@ -104,6 +103,6 @@ void ShapeCapsule::draw( Vector3 const& obj_world_pos, Quaternion const& obj_wor
   Vector3 world_center = calcWorldCenterOfMass( obj_world_pos, obj_world_rot );
   Quaternion world_rot = calcWorldRotation( obj_world_rot );
 
-  MyGL::drawCapsule( world_center, world_rot, size.x, size.z, color );
+  gl::drawCapsule( world_center, world_rot, size.x, size.z, color );
 }
 
