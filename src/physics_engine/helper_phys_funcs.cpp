@@ -21,7 +21,6 @@ void buildSegmentBasis(
   if ( tmp.lengthSqr() < 1e-12 )
   {
     Vector3 fallback( 1.0, 0.0, 0.0 );
-    //Vector3 fallback( 0.0, 1.0, 0.0 );
     tmp = fallback.crossProduct( xAxis );
   }
 
