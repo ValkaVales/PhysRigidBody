@@ -78,9 +78,9 @@ void World::draw() const
   Quaternion q;
   gl::drawAxes( Vector3( 0, 0, 0 ), q, 1 );
 
-  phys_world.draw();
-  terrain.draw();
-  robot1.draw( 10, 1, 100 );
+  phys_world.draw( phys_drawer );
+  terrain.draw( phys_drawer );
+  robot1.draw( phys_drawer, 1 );
 
   Vector3 p0 = robot1.curTotalCenterOfMass();
 

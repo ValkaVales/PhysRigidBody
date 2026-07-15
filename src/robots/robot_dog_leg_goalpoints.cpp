@@ -3,12 +3,12 @@
 
 bool Robot2Dog_Leg::moveFootTo( Vector3 const& target_local_pos_m ) // returns false, if can NOT move
 {
-  JointAngles preferred_q;
+  phys::JointAngles preferred_q;
   preferred_q.q0 = motor0->curPosRad();
   preferred_q.q1 = motor1->curPosRad();
   preferred_q.q2 = motor2->curPosRad();
 
-  JointAngles q;
+  phys::JointAngles q;
   if ( !leg_kinematics.inverse( target_local_pos_m, preferred_q, q ) )
   {
     printf( "inverse kinematics failed.  target_pos (%0.4f, %0.4f, %0.4f)\r\n", target_local_pos_m.x, target_local_pos_m.y, target_local_pos_m.z );
@@ -78,7 +78,7 @@ void Robot2Dog_Leg::processGoalPoints()
   Vector3 const& p0 = (prev_goal_point_idx < 0) ? start_point : goal_points[prev_goal_point_idx].pos_local_m;
   Vector3 const& p1 = next_gp.pos_local_m;
 
-  JointAngles ja;
+  phys::JointAngles ja;
   ja.q0 = motor0->curPosRad();
   ja.q1 = motor1->curPosRad();
   ja.q2 = motor2->curPosRad();

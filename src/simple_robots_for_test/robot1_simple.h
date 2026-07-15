@@ -1,12 +1,15 @@
 #pragma once
 
-#include "../physics_engine/complex_object.h"
+#include <zygo/physics/body/articulated_body.h>
+#include <zygo/physics/world/physics_world.h>
+
+using namespace zygo;
 
 
-class Robot1 : public ComplexObject3D
+class Robot1 : public phys::ArticulatedBody
 {
 public:
-  Robot1( PhysicsWorld* phys_world );
+  Robot1( phys::PhysicsWorld* phys_world );
 
   //void update( double dt );
 };

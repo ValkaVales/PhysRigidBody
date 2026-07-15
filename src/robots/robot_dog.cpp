@@ -4,15 +4,15 @@
 extern SimClock g_sim;
 
 
-Robot2Dog::Robot2Dog( PhysicsWorld* phys_world )
-  : ComplexObject3D( phys_world )
+Robot2Dog::Robot2Dog( phys::PhysicsWorld* phys_world )
+  : phys::ArticulatedBody( phys_world )
 
   , gait   ( DogGaitType::WALK1 )
 
   , moving_mode ( RobotMovingMode::PHASE_BASED_PARAMETRIC )
   //, moving_mode ( RobotMovingMode::GOAL_POINTS )
 
-  , body ( createRigidObject( 0x555555 ) )
+  , body ( createRigidBody( 0x555555 ) )
 
   , leg_fl ( this, body, Vector3(  250, -170, 400 ), true )
   , leg_fr ( this, body, Vector3(  250,  170, 400 ), true )
@@ -35,7 +35,7 @@ Robot2Dog::Robot2Dog( PhysicsWorld* phys_world )
   leg_rl.createAllObjects();
   leg_rr.createAllObjects();
 
-  rebuildPhysicalParameters_afterAllObjectsCreating();
+  rebuildPhysicalParameters_afterAllBodiesCreating();
 
   leg_fl.createAllJoints_and_finishInitializing( body );
   leg_fr.createAllJoints_and_finishInitializing( body );
@@ -98,10 +98,10 @@ void Robot2Dog::updateController( double dt )
   leg_rr.update( dt );
 }
 
-void Robot2Dog::draw( double forces_length, double joints_axis_length, double joints_torque_visual_coef ) const
+void Robot2Dog::draw( phys::IPhysicsDrawer const& drawer, double joints_axis_length ) const
 {
   leg_fl.draw();
 
-  ComplexObject3D::draw( forces_length, joints_axis_length, joints_torque_visual_coef );
+  phys::ArticulatedBody::draw( drawer, joints_axis_length );
 }
 

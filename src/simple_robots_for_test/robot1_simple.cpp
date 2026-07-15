@@ -1,21 +1,20 @@
 #include "robot1_simple.h"
-#include "physics_engine/physics_world.h"
 
 
-Robot1::Robot1( PhysicsWorld* phys_world )
-  : ComplexObject3D( phys_world )
+Robot1::Robot1( phys::PhysicsWorld* phys_world )
+  : phys::ArticulatedBody( phys_world )
 {
-  RigidObject3D& obj0 = createRigidObject( 0xff0000 );
-  RigidObject3D& obj1 = createRigidObject( 0x0000ff );
-  RigidObject3D& obj2 = createRigidObject( 0x00ff00 );
+  phys::RigidBody& obj0 = createRigidBody( 0xff0000 );
+  phys::RigidBody& obj1 = createRigidBody( 0x0000ff );
+  phys::RigidBody& obj2 = createRigidBody( 0x00ff00 );
 
   obj0.addCapsuleBySegment( 2000.0, Vector3( -200, 0, 0 ), Vector3(   0, 0, 0 ), 10 );
   obj1.addCapsuleBySegment( 2000.0, Vector3(    0, 0, 0 ), Vector3( 200, 0, 0 ), 10 );
   obj2.addCapsuleBySegment( 2000.0, Vector3(  200, 0, 0 ), Vector3( 400, 0, 0 ), 10 );
 
-  obj0.rebuildPhysicalParameters();
-  obj1.rebuildPhysicalParameters();
-  obj2.rebuildPhysicalParameters();
+  obj0.rebuildPhysicalParameters_afterAllShapesAdded();
+  obj1.rebuildPhysicalParameters_afterAllShapesAdded();
+  obj2.rebuildPhysicalParameters_afterAllShapesAdded();
 
   obj0.addAngularSpeed( Vector3( 0.0, 1.0, 0.0 ) );
 
@@ -33,7 +32,7 @@ Robot1::Robot1( PhysicsWorld* phys_world )
 /*
 void Robot1::update( double dt )
 {
-  ComplexObject3D::updateInertia();
-  ComplexObject3D::processTick( dt );
+  phys::ArticulatedBody::updateInertia();
+  phys::ArticulatedBody::processTick( dt );
 }
 */

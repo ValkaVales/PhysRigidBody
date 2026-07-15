@@ -2,6 +2,10 @@
 
 #include "robot_dog_leg.h"
 #include "gait_generator.h"
+#include <zygo/physics/i_physics_drawer.h>
+
+using namespace zygo;
+
 
 enum class RobotMovingMode
 {
@@ -10,14 +14,14 @@ enum class RobotMovingMode
 };
 
 
-class Robot2Dog : public ComplexObject3D
+class Robot2Dog : public phys::ArticulatedBody
 {
 private:
   GaitGenerator gait;
 
   RobotMovingMode moving_mode;
 
-  RigidObject3D& body;
+  phys::RigidBody& body;
 
   Robot2Dog_Leg leg_fl; // front-left
   Robot2Dog_Leg leg_fr; // front-right
@@ -25,7 +29,7 @@ private:
   Robot2Dog_Leg leg_rr; // rear-right
 
 public:
-  Robot2Dog( PhysicsWorld* phys_world );
+  Robot2Dog( phys::PhysicsWorld* phys_world );
   ~Robot2Dog();
 
   void setGaitType( DogGaitType type );
@@ -34,7 +38,7 @@ public:
   void updateController( double dt );
 
   // overrided
-  virtual void draw( double forces_length, double joints_axis_length, double joints_torque_visual_coef ) const;
+  virtual void draw( phys::IPhysicsDrawer const& drawer, double joints_axis_length ) const;
 
 private:
   static double myGlobalTime();

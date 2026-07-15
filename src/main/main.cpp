@@ -97,28 +97,28 @@ void display()
   );
 
   gl::setColor( 0xffffff );
-  gl::print2( 5, yy, buf );
+  gl::printHUD( 5, yy, buf );
   yy += 20;
 
   //
-  SolverIterationStatistics const& vs = world.velocitySolverStatistics();
-  SolverIterationStatistics const& ps = world.positionSolverStatistics();
+  phys::SolverStatistics const& vs = world.velocitySolverStatistics();
+  phys::SolverStatistics const& ps = world.positionSolverStatistics();
 
   snprintf( buf, 256, "velocity solver iterations count %5d  (total %8lld, average %6.1f)   max iter count %5d  (cnt %5d)   global_iter on max_iter_count %4lld",
-    vs.iterations_count, vs.total_iterations_count, vs.averageIterationsCount(), vs.max_iterations_count, vs.count_of_max_iterations_count, vs.global_iteration_when_max_iterations_count
+    vs.iterations_count, vs.total_iterations_count, vs.averageIterationsCount(), vs.max_iterations_count, vs.count_of_max_iterations_count, vs.global_step_when_max_iterations
   );
 
   gl::setColor( 0xffffff );
-  gl::print2( 5, yy, buf );
+  gl::printHUD( 5, yy, buf );
   yy += 20;
 
   //
   snprintf( buf, 256, "position solver iterations count %5d  (total %8lld, average %6.1f)   max iter count %5d  (cnt %5d)   global_iter on max_iter_count %4lld",
-    ps.iterations_count, ps.total_iterations_count, ps.averageIterationsCount(), ps.max_iterations_count, ps.count_of_max_iterations_count, ps.global_iteration_when_max_iterations_count
+    ps.iterations_count, ps.total_iterations_count, ps.averageIterationsCount(), ps.max_iterations_count, ps.count_of_max_iterations_count, ps.global_step_when_max_iterations
   );
 
   gl::setColor( 0xffffff );
-  gl::print2( 5, yy, buf );
+  gl::printHUD( 5, yy, buf );
   yy += 20;
 
   //
@@ -127,7 +127,7 @@ void display()
   );
 
   gl::setColor( 0xffffff );
-  gl::print2( 5, yy, buf );
+  gl::printHUD( 5, yy, buf );
   yy += 20;
 
   //
@@ -136,7 +136,7 @@ void display()
   );
 
   gl::setColor( 0xffffff );
-  gl::print2( 5, yy, buf );
+  gl::printHUD( 5, yy, buf );
   yy += 20;
 
   //
@@ -145,7 +145,7 @@ void display()
   );
 
   gl::setColor( 0xffffff );
-  gl::print2( 5, yy, buf );
+  gl::printHUD( 5, yy, buf );
   yy += 20;
 
 /*
@@ -155,7 +155,7 @@ void display()
   );
 
   gl::setColor( 0xffffff );
-  gl::print2( 5, 120, buf );
+  gl::printHUD( 5, 120, buf );
 
   //
   snprintf( buf, 256, "cur angular momentum3 %0.5f   min angular momentum3 %0.5f   max angular momentum3 %0.5f   diff %0.5f", 
@@ -163,7 +163,7 @@ void display()
   );
 
   gl::setColor( 0xffffff );
-  gl::print2( 5, 140, buf );
+  gl::printHUD( 5, 140, buf );
 
   //
   snprintf( buf, 256, "cur angular momentum4 %0.5f   min angular momentum4 %0.5f   max angular momentum4 %0.5f   diff %0.5f", 
@@ -171,12 +171,11 @@ void display()
   );
 
   gl::setColor( 0xffffff );
-  gl::print2( 5, 160, buf );
+  gl::printHUD( 5, 160, buf );
 */
   //
   gl::swapBuffers();
 }
-
 
 int main( int argc, char ** argv )
 {
@@ -192,6 +191,7 @@ int main( int argc, char ** argv )
   //gl::camera().setInitialVectors( Vector3( 0, -9, -0.9 ), Vector3( 0, 1, -0.2 ), Vector3( 0, 0, 1 ), 10, 5, 100 );
   //gl::camera().setInitialVectors( Vector3( 1.08, -11.65, 2.33 ), Vector3( 0, 1, -0.2 ), Vector3( 0, 0, 1 ), 10, 5, 100 );
 
+  const double DRAW_SCALE = 20.0;
   gl::setScale( DRAW_SCALE, DRAW_SCALE, DRAW_SCALE );
   gl::enableLighting();
 

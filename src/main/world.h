@@ -1,12 +1,13 @@
 #pragma once
 
 #include <vector>
+#include <zygo/physics/world/physics_world.h>
+#include <zygo/physics/terrain/terrain.h>
 #include <zygogl/input/keyboard.h>
 #include <zygogl/debug/time_diagram.h>
+#include <zygogl/debug/phys_drawer.h>
 #include "simple_robots_for_test/robot1_simple.h"
 #include "robots/robot_dog.h"
-#include "physics_engine/physics_world.h"
-#include "physics_engine/terrain.h"
 
 const int X1 = -500;
 const int X2 =  500;
@@ -37,9 +38,9 @@ private:
   };
 
 private:
-  FlatGround terrain;
-  //HeightField terrain;
-  PhysicsWorld phys_world;
+  phys::FlatGround terrain;
+  //phys::HeightField terrain;
+  phys::PhysicsWorld phys_world;
 
   //Robot1 robot1;
   Robot2Dog robot1;
@@ -55,6 +56,8 @@ private:
   gl::TimeDiagram energy_diagram;
   gl::TimeDiagram linear_momentum_diagram;
   gl::TimeDiagram angular_momentum_diagram;
+
+  gl::PhysDrawer phys_drawer;
 
   //TimeDiagramMulti dbg_pA_diagram;
   //TimeDiagramMulti dbg_speed1_diagram;
@@ -72,8 +75,8 @@ public:
   void processTick( double dt );
 
   //
-  SolverIterationStatistics const& velocitySolverStatistics() const { return phys_world.velocitySolverStatistics(); }
-  SolverIterationStatistics const& positionSolverStatistics() const { return phys_world.positionSolverStatistics(); }
+  phys::SolverStatistics const& velocitySolverStatistics() const { return phys_world.velocitySolverStatistics(); }
+  phys::SolverStatistics const& positionSolverStatistics() const { return phys_world.positionSolverStatistics(); }
 
   inline long long totalCalcTime() const { return phys_world.totalCalcTime(); }
 

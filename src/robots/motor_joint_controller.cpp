@@ -1,9 +1,7 @@
 #include "motor_joint_controller.h"
-#include "../physics_engine/consts.h"
-#include "../physics_engine/consts_phys.h"
-
 #include <zygo/core/assert.h>
 #include <zygo/math/common/scalar.h>
+#include <zygo/physics/phys_consts.h>
 
 
 // gains
@@ -13,7 +11,7 @@ const double POS_KP = 10.0;   // [1/s]
 const double VEL_RESPONSE = 0.9;  // 0..1 : какую долю ошибки скорости хотим убрать за этот шаг
 
 
-MotorJointController::MotorJointController( MyJoint3D& joint, JointLimits limits, double total_max_velocity, double total_max_torque )
+MotorJointController::MotorJointController( phys::HingeJoint& joint, phys::JointLimits limits, double total_max_velocity, double total_max_torque )
   : joint   ( joint )
   , limits  ( limits )
 

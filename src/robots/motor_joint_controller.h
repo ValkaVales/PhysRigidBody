@@ -1,6 +1,8 @@
 #pragma once
 
-#include "../physics_engine/my_joint3d.h"
+#include <zygo/physics/joint/hinge_joint.h>
+
+using namespace zygo;
 
 
 class MotorJointController
@@ -14,11 +16,11 @@ public:
   };
 
 private:
-  MyJoint3D& joint;
+  phys::HingeJoint& joint;
 
   Mode mode = MODE_IDLE;
 
-  JointLimits limits;
+  phys::JointLimits limits;
 
   double total_max_velocity;
   double total_max_torque;
@@ -32,7 +34,7 @@ private:
   //double cur_torque;
 
 public:
-  MotorJointController( MyJoint3D& joint, JointLimits limits, double total_max_velocity, double total_max_torque );
+  MotorJointController( phys::HingeJoint& joint, phys::JointLimits limits, double total_max_velocity, double total_max_torque );
 
   Mode curMode() const { return mode; }
 

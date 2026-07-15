@@ -4,11 +4,11 @@
 #include <algorithm>
 #include <cmath>
 
-#include "physics_engine/helper_phys_funcs.h"
-#include "physics_engine/shapes/shape_box.h"
-#include "physics_engine/shapes/shape_cylinder.h"
-#include "physics_engine/shapes/shape_capsule.h"
-#include "physics_engine/consts.h"
+#include <zygo/physics/phys_math.h>
+#include <zygo/physics/shape/shape_box.h>
+#include <zygo/physics/shape/shape_cylinder.h>
+#include <zygo/physics/shape/shape_capsule.h>
+#include <zygo/physics/phys_consts.h>
 #include "test_inertia_compare.h"
 
 
@@ -115,26 +115,26 @@ void testCompareRodInertias( int N, u32 seed )
     Vector3 p2_cm = center_cm + half;
 
     // Перевод в SI
-    const double mass_kg = mass_g / GRAMM_IN_KG;
-    const double full_len_m = full_len_cm / MILLIMETERS_IN_METER;
-    const double diameter_m = diameter_cm / MILLIMETERS_IN_METER;
-    const double radius_m = radius_cm / MILLIMETERS_IN_METER;
+    const double mass_kg = mass_g / phys::GRAMS_IN_KG;
+    const double full_len_m = full_len_cm / phys::MILLIMETERS_IN_METER;
+    const double diameter_m = diameter_cm / phys::MILLIMETERS_IN_METER;
+    const double radius_m = radius_cm / phys::MILLIMETERS_IN_METER;
     const double cylinder_len_m = full_len_m - 2.0 * radius_m;
-    const Vector3 center_m = center_cm / MILLIMETERS_IN_METER;
-    const Vector3 p1_m = p1_cm / MILLIMETERS_IN_METER;
-    const Vector3 p2_m = p2_cm / MILLIMETERS_IN_METER;
+    const Vector3 center_m = center_cm / phys::MILLIMETERS_IN_METER;
+    const Vector3 p1_m = p1_cm / phys::MILLIMETERS_IN_METER;
+    const Vector3 p2_m = p2_cm / phys::MILLIMETERS_IN_METER;
 
     if ( cylinder_len_m <= BIG_EPSILON )
       continue;
 
     // Базис сегмента: ось X вдоль палки
     Vector3 xAxis, yAxis, zAxis;
-    buildSegmentBasis( p1_m, p2_m, xAxis, yAxis, zAxis );
+    phys::buildSegmentBasis( p1_m, p2_m, xAxis, yAxis, zAxis );
 
-    Quaternion q = buildQuaternionFromAxes( xAxis, yAxis, zAxis );
+    Quaternion q = phys::buildQuaternionFromAxes( xAxis, yAxis, zAxis );
 
     // 1) Прямоугольная палка: L x D x D
-    ShapeBox box(
+    phys::ShapeBox box(
       mass_kg,
       center_m,
       Vector3( full_len_m, diameter_m, diameter_m ),
@@ -146,7 +146,7 @@ void testCompareRodInertias( int N, u32 seed )
     // ВАЖНО:
     // Судя по твоему ShapeCylinder::calcLocalInertiaTensorForPart(),
     // его локальная ось инерции направлена вдоль X.
-    ShapeCylinder cyl(
+    phys::ShapeCylinder cyl(
       mass_kg,
       center_m,
       Vector3( full_len_m, radius_m, 0.0 ),
@@ -155,7 +155,7 @@ void testCompareRodInertias( int N, u32 seed )
     );
 
     // 3) Капсула: полная длина L, радиус D/2
-    ShapeCapsule cap(
+    phys::ShapeCapsule cap(
       mass_kg,
       center_m,
       cylinder_len_m,
@@ -419,9 +419,9 @@ static bool runOneReferenceCase( RefCase const& tc )
 {
   std::cout << "\n=== Reference case: " << tc.name << " ===\n";
 
-  const double mass_kg = tc.mass_g / GRAMM_IN_KG;
-  const double full_len_m = tc.full_len_cm / MILLIMETERS_IN_METER;
-  const double diameter_m = tc.diameter_cm / MILLIMETERS_IN_METER;
+  const double mass_kg = tc.mass_g / phys::GRAMS_IN_KG;
+  const double full_len_m = tc.full_len_cm / phys::MILLIMETERS_IN_METER;
+  const double diameter_m = tc.diameter_cm / phys::MILLIMETERS_IN_METER;
   const double radius_m = diameter_m * 0.5;
   const double cylinder_len_m = full_len_m - 2.0 * radius_m;
 
@@ -431,15 +431,15 @@ static bool runOneReferenceCase( RefCase const& tc )
     return false;
   }
 
-  Vector3 p1 = tc.p1_cm / MILLIMETERS_IN_METER;
-  Vector3 p2 = tc.p2_cm / MILLIMETERS_IN_METER;
+  Vector3 p1 = tc.p1_cm / phys::MILLIMETERS_IN_METER;
+  Vector3 p2 = tc.p2_cm / phys::MILLIMETERS_IN_METER;
   Vector3 center = ( p1 + p2 ) * 0.5;
 
   Vector3 xAxis, yAxis, zAxis;
-  buildSegmentBasis( p1, p2, xAxis, yAxis, zAxis );
-  Quaternion q = buildQuaternionFromAxes( xAxis, yAxis, zAxis );
+  phys::buildSegmentBasis( p1, p2, xAxis, yAxis, zAxis );
+  Quaternion q = phys::buildQuaternionFromAxes( xAxis, yAxis, zAxis );
 
-  ShapeBox box(
+  phys::ShapeBox box(
     mass_kg,
     center,
     Vector3( full_len_m, diameter_m, diameter_m ),
@@ -447,7 +447,7 @@ static bool runOneReferenceCase( RefCase const& tc )
     0
   );
 
-  ShapeCylinder cyl(
+  phys::ShapeCylinder cyl(
     mass_kg,
     center,
     Vector3( full_len_m, radius_m, 0.0 ),
@@ -455,7 +455,7 @@ static bool runOneReferenceCase( RefCase const& tc )
     0
   );
 
-  ShapeCapsule cap(
+  phys::ShapeCapsule cap(
     mass_kg,
     center,
     cylinder_len_m,

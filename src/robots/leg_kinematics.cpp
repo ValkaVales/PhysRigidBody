@@ -2,15 +2,15 @@
 #include <zygo/math/common/scalar.h>
 #include <zygo/math/common/angle.h>
 #include <math.h>
-#include "../physics_engine/consts.h"
+#include <zygo/physics/phys_consts.h>
 
 //const double MIN_ALLOWED_ERR = 500;//1e-4;
 
 
-LegKinematics::LegKinematics( Vector3 const& hip_offset_mm, double thigh_len_mm, double shin_len_mm, JointLimits lim0, JointLimits lim1, JointLimits lim2 )
-  : hip_offset  ( hip_offset_mm / MILLIMETERS_IN_METER )
-  , thigh_len   ( thigh_len_mm  / MILLIMETERS_IN_METER )
-  , shin_len    ( shin_len_mm   / MILLIMETERS_IN_METER )
+LegKinematics::LegKinematics( Vector3 const& hip_offset_mm, double thigh_len_mm, double shin_len_mm, phys::JointLimits lim0, phys::JointLimits lim1, phys::JointLimits lim2 )
+  : hip_offset  ( hip_offset_mm / phys::MILLIMETERS_IN_METER )
+  , thigh_len   ( thigh_len_mm  / phys::MILLIMETERS_IN_METER )
+  , shin_len    ( shin_len_mm   / phys::MILLIMETERS_IN_METER )
 
   , lim0 ( lim0 )
   , lim1 ( lim1 )
@@ -18,7 +18,7 @@ LegKinematics::LegKinematics( Vector3 const& hip_offset_mm, double thigh_len_mm,
 {
 }
 
-Vector3 LegKinematics::forward( JointAngles const& q ) const
+Vector3 LegKinematics::forward( phys::JointAngles const& q ) const
 {
   double q0 = -q.q0;
   double q1 = -q.q1;
@@ -45,7 +45,7 @@ Vector3 LegKinematics::forward( JointAngles const& q ) const
 };
 
 
-static double angleDist2( JointAngles const& a, JointAngles const& b )
+static double angleDist2( phys::JointAngles const& a, phys::JointAngles const& b )
 {
   double d0 = angleDistance( a.q0, b.q0 );
   double d1 = angleDistance( a.q1, b.q1 );
@@ -55,16 +55,16 @@ static double angleDist2( JointAngles const& a, JointAngles const& b )
 }
 
 
-bool LegKinematics::inverseSimple( Vector3 const& foot, JointAngles& out_q ) const
+bool LegKinematics::inverseSimple( Vector3 const& foot, phys::JointAngles& out_q ) const
 {
-  JointAngles preferred;
+  phys::JointAngles preferred;
   return inverse( foot, preferred, out_q );
 }
 
 bool LegKinematics::inverse(
   Vector3 const& foot,
-  JointAngles const& preferred_q,
-  JointAngles& out_q
+  phys::JointAngles const& preferred_q,
+  phys::JointAngles& out_q
 ) const
 {
   const double eps = 1e-6;
@@ -95,7 +95,7 @@ bool LegKinematics::inverse(
 
   bool found = false;
   double best_score = 1e100;
-  JointAngles best_q{};
+  phys::JointAngles best_q{};
 
   for ( int i = 0; i < 2; ++i )
   {
@@ -128,7 +128,7 @@ bool LegKinematics::inverse(
 
     for ( int k = 0; k < sol_count; ++k )
     {
-      JointAngles q;
+      phys::JointAngles q;
       q.q0 = q0_internal;
       q.q1 = -sols[k].q1;
       q.q2 = -sols[k].q2;
@@ -221,7 +221,7 @@ int LegKinematics::solvePlanarIK_BothBranches(
   return count;
 }
 
-bool LegKinematics::isInsideLimits( JointAngles const& q ) const
+bool LegKinematics::isInsideLimits( phys::JointAngles const& q ) const
 {
   return
     lim0.insideLimits( q.q0 ) &&
@@ -229,7 +229,7 @@ bool LegKinematics::isInsideLimits( JointAngles const& q ) const
     lim2.insideLimits( q.q2 );
 }
 
-double LegKinematics::calcAnglesError( JointAngles const& q ) const
+double LegKinematics::calcAnglesError( phys::JointAngles const& q ) const
 {
   return
     lim0.angleError( q.q0 ) +
@@ -237,7 +237,7 @@ double LegKinematics::calcAnglesError( JointAngles const& q ) const
     lim2.angleError( q.q2 );
 }
 
-void LegKinematics::clampToLimits( JointAngles& q ) const
+void LegKinematics::clampToLimits( phys::JointAngles& q ) const
 {
   toRange( q.q0, lim0.min_angle_rad, lim0.max_angle_rad );
   toRange( q.q1, lim1.min_angle_rad, lim1.max_angle_rad );
