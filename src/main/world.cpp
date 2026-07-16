@@ -25,7 +25,7 @@ void World::MinMaxCur::upd( double val )
 
 
 World::World( double common_dt )
-  : terrain ( -70 )
+  : terrain ( 0 )
   //: terrain ( -2.0, -2.0, 0.10, 41, 41, 0.0 )
   , phys_world ( &terrain )
 

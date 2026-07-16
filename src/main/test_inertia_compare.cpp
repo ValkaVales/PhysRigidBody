@@ -12,16 +12,16 @@
 #include "test_inertia_compare.h"
 
 
-static double calcMomentAroundAxis( Matrix const& I, Vector3 const& axis_unit )
+static double calcMomentAroundAxis( Mat3 const& I, Vector3 const& axis_unit )
 {
-  Vector3 v = I.multiplyByVector3( axis_unit );
+  Vector3 v = I * axis_unit;
   return axis_unit * v;
 }
 
-static Matrix calcWorldInertia( Matrix const& I_local, Quaternion const& q )
+static Mat3 calcWorldInertia( Mat3 const& I_local, Quaternion const& q )
 {
-  Matrix R = q.toRotationMatrix();
-  Matrix Rt = R.transpose();
+  Mat3 R = phys::buildMat3FromQuaternion( q );
+  Mat3 Rt = R.transposed();
   return R * I_local * Rt;
 }
 
@@ -129,7 +129,7 @@ void testCompareRodInertias( int N, u32 seed )
 
     // Базис сегмента: ось X вдоль палки
     Vector3 xAxis, yAxis, zAxis;
-    phys::buildSegmentBasis( p1_m, p2_m, xAxis, yAxis, zAxis );
+    phys::buildSegmentBasisX( p1_m, p2_m, xAxis, yAxis, zAxis );
 
     Quaternion q = phys::buildQuaternionFromAxes( xAxis, yAxis, zAxis );
 
@@ -164,13 +164,13 @@ void testCompareRodInertias( int N, u32 seed )
       0
     );
 
-    Matrix I_box_local = box.calcLocalInertiaTensorForPart();
-    Matrix I_cyl_local = cyl.calcLocalInertiaTensorForPart();
-    Matrix I_cap_local = cap.calcLocalInertiaTensorForPart();
+    Mat3 I_box_local = box.calcLocalInertiaTensorForPart();
+    Mat3 I_cyl_local = cyl.calcLocalInertiaTensorForPart();
+    Mat3 I_cap_local = cap.calcLocalInertiaTensorForPart();
 
-    Matrix I_box_world = calcWorldInertia( I_box_local, q );
-    Matrix I_cyl_world = calcWorldInertia( I_cyl_local, q );
-    Matrix I_cap_world = calcWorldInertia( I_cap_local, q );
+    Mat3 I_box_world = calcWorldInertia( I_box_local, q );
+    Mat3 I_cyl_world = calcWorldInertia( I_cyl_local, q );
+    Mat3 I_cap_world = calcWorldInertia( I_cap_local, q );
 
     // Сравниваем моменты вокруг осей сегмента
     double J_box_axial = calcMomentAroundAxis( I_box_world, xAxis );
@@ -300,12 +300,12 @@ void testCompareRodInertias( int N, u32 seed )
 }
 
 
-static double getM( Matrix const& A, int r, int c )
+static double getM( Mat3 const& A, int r, int c )
 {
-  return A.get( r * 3 + c );
+  return A( r, c );
 }
 
-static double trace3( Matrix const& A )
+static double trace3( Mat3 const& A )
 {
   return getM( A, 0, 0 ) + getM( A, 1, 1 ) + getM( A, 2, 2 );
 }
@@ -320,7 +320,7 @@ static bool nearlyEqual( double a, double b, double eps_abs = 1e-10, double eps_
   return d <= eps_rel * scale;
 }
 
-static bool isSymmetric3x3( Matrix const& A, double eps_abs = 1e-10, double eps_rel = 1e-8 )
+static bool isSymmetric3x3( Mat3 const& A, double eps_abs = 1e-10, double eps_rel = 1e-8 )
 {
   return
     nearlyEqual( getM( A, 0, 1 ), getM( A, 1, 0 ), eps_abs, eps_rel ) &&
@@ -328,14 +328,14 @@ static bool isSymmetric3x3( Matrix const& A, double eps_abs = 1e-10, double eps_
     nearlyEqual( getM( A, 1, 2 ), getM( A, 2, 1 ), eps_abs, eps_rel );
 }
 
-static double momentAroundAxis( Matrix const& I, Vector3 axis_unit )
+static double momentAroundAxis( Mat3 const& I, Vector3 axis_unit )
 {
   axis_unit = Vector3::safeNormalized( axis_unit );
-  Vector3 v = I.multiplyByVector3( axis_unit );
+  Vector3 v = I * axis_unit;
   return axis_unit * v;
 }
 
-static void printMatrix3( Matrix const& A, char const* title )
+static void printMatrix3( Mat3 const& A, char const* title )
 {
   std::cout << title << "\n";
   for ( int r = 0; r < 3; ++r )
@@ -361,7 +361,7 @@ struct RefCase
 
 static bool runOneShapeChecks(
   std::string const& shapeName,
-  Matrix const& I_local,
+  Mat3 const& I_local,
   Quaternion const& q,
   Vector3 const& xAxis,
   Vector3 const& yAxis,
@@ -394,7 +394,7 @@ static bool runOneShapeChecks(
       fail( "expected Iyy == Izz for axis-symmetric shape along X" );
   }
 
-  Matrix I_world = calcWorldInertia( I_local, q );
+  Mat3 I_world = calcWorldInertia( I_local, q );
 
   if ( !isSymmetric3x3( I_world ) )
     fail( "world inertia tensor is not symmetric" );
@@ -436,7 +436,7 @@ static bool runOneReferenceCase( RefCase const& tc )
   Vector3 center = ( p1 + p2 ) * 0.5;
 
   Vector3 xAxis, yAxis, zAxis;
-  phys::buildSegmentBasis( p1, p2, xAxis, yAxis, zAxis );
+  phys::buildSegmentBasisX( p1, p2, xAxis, yAxis, zAxis );
   Quaternion q = phys::buildQuaternionFromAxes( xAxis, yAxis, zAxis );
 
   phys::ShapeBox box(
@@ -464,9 +464,9 @@ static bool runOneReferenceCase( RefCase const& tc )
     0
   );
 
-  Matrix I_box = box.calcLocalInertiaTensorForPart();
-  Matrix I_cyl = cyl.calcLocalInertiaTensorForPart();
-  Matrix I_cap = cap.calcLocalInertiaTensorForPart();
+  Mat3 I_box = box.calcLocalInertiaTensorForPart();
+  Mat3 I_cyl = cyl.calcLocalInertiaTensorForPart();
+  Mat3 I_cap = cap.calcLocalInertiaTensorForPart();
 
   bool ok = true;
 
