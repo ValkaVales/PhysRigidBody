@@ -1,7 +1,6 @@
 #include <zygo/app/sim_clock.h>
 #include <zygogl/zygogl.h>
 #include <zygogl/input/keyboard.h>
-//#include <zygogl/input/mouse.h>
 #include "test_inertia_compare.h"
 #include "world.h"
 #include <stdio.h>

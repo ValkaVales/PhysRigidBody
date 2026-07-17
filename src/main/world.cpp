@@ -57,6 +57,9 @@ World::World( double common_dt )
   );
 */
 
+  //phys_world.settings.gravity.enabled = true;
+  phys_world.setGravity( Vector3( 0, 0, -9.81 ) );
+
   linear_momentum_diagram .setCurveNames( { "x", "y", "z", "len" } );
   angular_momentum_diagram.setCurveNames( { "x", "y", "z", "len" } );
 
