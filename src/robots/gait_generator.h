@@ -30,39 +30,39 @@ enum class DogLegId
 
 struct GaitCommand
 {
-  double vx;       // м/с, вперёд
-  double vy;       // м/с, вбок
-  double yaw_rate; // рад/с
+  Real vx       = 0.0f; // m/s, forward
+  Real vy       = 0.0f; // m/s, sideways
+  Real yaw_rate = 0.0f; // rad/s
 };
 
 struct GaitPhaseInfo
 {
   bool is_swing;
-  double local_phase; // 0..1 внутри stance или swing
+  Real local_phase; // 0..1 inside stance or swing
 };
 
 struct GaitParams
 {
   DogGaitType gait_type;
 
-  double period;        // полный период шага, сек
-  double duty_factor;   // доля времени в stance, например 0.75 walk, 0.5 trot
+  Real period;        // full step period, sec
+  Real duty_factor;   // fraction of time in stance, for example 0.75 walk, 0.5 trot
   
-  double swing_peak_pos; // 0.5 = середина шага, 0.65..0.75 = максимум смещён вперёд
-  double swing_front_arrive_phase; // когда по времени стопа уже дошла до x_front
+  Real swing_peak_pos; // 0.5 = mid-step, 0.65..0.75 = maximum shifted forward
+  Real swing_front_arrive_phase; // when in time the foot had already reached x_front
 
-  double step_height;   // м
-  double step_length_x; // м
-  double step_length_y; // м
+  Real step_height;   // m
+  Real step_length_x; // m
+  Real step_length_y; // m
 
-  double body_height;   // м, номинальная высота стопы относительно таза
-  double lateral_offset;// м, базовое боковое смещение ноги
+  Real body_height;   // m, nominal height of the foot relative to the leg pivot
+  Real lateral_offset;// m, basic lateral foot shift
 
-  double neutral_x;     // м, базовая точка ноги вперёд/назад
-  double neutral_y;     // м, базовая точка ноги вбок
+  Real neutral_x;     // m, base point of the foot forward/backward
+  Real neutral_y;     // m, base point of the foot to the side
   
-  double lateral_sway_amp;      // м, амплитуда бокового перевала корпуса
-  double longitudinal_sway_amp; // м, амплитуда продольного перевала
+  Real lateral_sway_amp;      // m, amplitude of the lateral body shift
+  Real longitudinal_sway_amp; // м, amplitude of the longitudinal body shift
 };
 
 
@@ -71,7 +71,7 @@ class GaitGenerator
 private:
   GaitParams params;
 
-  std::array<double, 4> phase_addon_on_switch;
+  std::array<Real, 4> phase_addon_on_switch;
 
   GaitParams transition_from_params;
 
@@ -88,101 +88,41 @@ public:
   void setGaitTypeHard  ( DogGaitType type );
   void setGaitTypeSmooth( DogGaitType type, double global_time );
 
-  Vector3 getFootTarget(
-    DogLegId leg_id,
-    double global_time,
-    GaitCommand const& cmd
-  ) const;
+  Vector3 getFootTarget( DogLegId leg_id, double global_time, GaitCommand const& cmd ) const;
 
 private:
   static GaitParams makeGaitParams( DogGaitType type );
-  static GaitParams blendGaitParams(
-    GaitParams const& a,
-    GaitParams const& b,
-    double t
-  );
+  static GaitParams blendGaitParams( GaitParams const& a, GaitParams const& b, Real t );
 
   GaitParams getCurrentGeomParams( double global_time ) const;
-  double getTransitionBlendK( double global_time ) const;
+  Real getTransitionBlendK( double global_time ) const;
 
-  static double getPhaseOffset(
-    DogGaitType gait_type,
-    DogLegId leg_id
-  );
+  static Real getPhaseOffset( DogGaitType gait_type, DogLegId leg_id );
+  static Real calcPhase( GaitParams const& p, DogLegId leg_id, double global_time, Real phase_addon );
+  static GaitPhaseInfo decodePhase( GaitParams const& p, Real phase );
+  static Real encodePhase( GaitParams const& p, GaitPhaseInfo const& info );
 
-  static double calcPhase(
-    GaitParams const& p,
-    DogLegId leg_id,
-    double global_time,
-    double phase_addon
-  );
+  Real getCurrentPhaseAddon( DogLegId leg_id, double global_time ) const;
 
-  static GaitPhaseInfo decodePhase(
-    GaitParams const& p,
-    double phase
-  );
+  static Vector3 getNeutralFootPos( GaitParams const& p, DogLegId leg_id );
 
-  static double encodePhase(
-    GaitParams const& p,
-    GaitPhaseInfo const& info
-  );
+  static Vector3 evalStance( GaitParams const& p, DogLegId leg_id, Real local_phase, GaitCommand const& cmd );
+  static Vector3 evalSwing ( GaitParams const& p, DogLegId leg_id, Real local_phase, GaitCommand const& cmd );
 
-  double getCurrentPhaseAddon(
-    DogLegId leg_id,
-    double global_time
-  ) const;
+  static Vector3 evalFootTarget            ( GaitParams const& p, DogLegId leg_id, double global_time, Real phase_addon, GaitCommand const& cmd );
+  static Vector3 evalFootTargetByPhaseInfo ( GaitParams const& p, DogLegId leg_id, GaitPhaseInfo const& phase_info, GaitCommand const& cmd );
 
-
-  static Vector3 getNeutralFootPos(
-    GaitParams const& p,
-    DogLegId leg_id
-  );// const;
-
-  static Vector3 evalStance(
-    GaitParams const& p,
-    DogLegId leg_id,
-    double local_phase,
-    GaitCommand const& cmd
-  );// const;
-
-  static Vector3 evalSwing(
-    GaitParams const& p,
-    DogLegId leg_id,
-    double local_phase,
-    GaitCommand const& cmd
-  );// const;
-
-  static Vector3 evalFootTarget(
-    GaitParams const& p,
-    DogLegId leg_id,
-    double global_time,
-    double phase_addon,
-    GaitCommand const& cmd
-  );// const;
-
-  static Vector3 evalFootTargetByPhaseInfo(
-    GaitParams const& geom_params,
-    DogLegId leg_id,
-    GaitPhaseInfo const& phase_info,
-    GaitCommand const& cmd
-  );
-
-  Vector3 applyStanceHold(
-    DogLegId leg_id,
-    GaitPhaseInfo const& phase_info,
-    Vector3 const& raw_target,
-    GaitCommand const& cmd
-  ) const;
+  Vector3 applyStanceHold( DogLegId leg_id, GaitPhaseInfo const& phase_info, Vector3 const& raw_target, GaitCommand const& cmd ) const;
 
 
   // static helper methods
-  static double smooth01( double t );
-  static double swingXProgress01( double t, double arrive_phase );
+  static Real smooth01( Real t );
+  static Real swingXProgress01( Real t, Real arrive_phase );
 
-  static double parabola01( double t );
-  static double skewedBump01( double t, double peak_pos );
+  static Real parabola01( Real t );
+  static Real skewedBump01( Real t, Real peak_pos );
 
 private:
   Vector3 getBodyShift( double global_time, GaitCommand const& cmd ) const;
-  static double swaySwingWeight( double local_phase );
+  static Real swaySwingWeight( Real local_phase );
 };

@@ -1,27 +1,14 @@
 #include "robot_dog_leg.h"
+#include "motors_consts.h"
 #include <zygo/physics/world/physics_world.h>
 #include <zygogl/zygogl.h>
 
-
-const double MOTOR0_MAX_VELOCITY =  50;
-const double MOTOR1_MAX_VELOCITY = 120;
-const double MOTOR2_MAX_VELOCITY = 150;
-
-const double MOTOR0_MAX_TORQUE = 20;
-const double MOTOR1_MAX_TORQUE = 10;
-const double MOTOR2_MAX_TORQUE = 10;
-
-const float MIN_POS0 =  -108.0f;
-const float MAX_POS0 =   105.0f;
-
-const float MIN_POS1 =  -90.0f;//-50;
-const float MAX_POS1 =   90.0f;//100;
-
-const float MIN_POS2 = -130.0f;//-130;// -90;
-const float MAX_POS2 =  130.0f;//130;//100;
+static const Vector3 HIP_OFFSET_MM   = Vector3( 0, 0, -60 );
+static const Real    THIGN_LEN_MM    = 159.0f;
+static const Real    SHIN_LEN_MM     = 151.0f;
 
 
-Robot2Dog_Leg::Robot2Dog_Leg( phys::ArticulatedBody * co, phys::RigidBody& dog_body, Vector3 const& leg_origin_world_mm, bool inverted_x )
+RobotDog_Leg::RobotDog_Leg( phys::ArticulatedBody * co, phys::RigidBody& dog_body, Vector3 const& leg_origin_world_mm, bool inverted_x )
   : co                  ( co )
   , dog_body            ( dog_body )
   , leg_origin_world_mm ( leg_origin_world_mm )
@@ -35,13 +22,14 @@ Robot2Dog_Leg::Robot2Dog_Leg( phys::ArticulatedBody * co, phys::RigidBody& dog_b
   , lim1 ( MIN_POS1, MAX_POS1 )
   , lim2 ( MIN_POS2, MAX_POS2 )
 
-  , leg_kinematics ( Vector3( 0, 0, -60 ), 159, 151, lim0, lim1, lim2 )
+  , leg_kinematics( HIP_OFFSET_MM, THIGN_LEN_MM, SHIN_LEN_MM, lim0, lim1, lim2 )
 
   , prev_goal_point_idx ( -1 )
+  , was_moved_to_first_goal_point ( false )
 {
 }
 
-void Robot2Dog_Leg::createAllObjects()
+void RobotDog_Leg::createAllObjects()
 {
   Vector3 const& p0 = leg_origin_world_mm;
 
@@ -85,7 +73,7 @@ void Robot2Dog_Leg::createAllObjects()
   //obj3->rebuildPhysicalParameters();
 }
 
-void Robot2Dog_Leg::createAllJoints_and_finishInitializing( phys::RigidBody& body )
+void RobotDog_Leg::createAllJoints_and_finishInitializing( phys::RigidBody& body )
 {
   Vector3 const& p0 = leg_origin_world_mm;
 
@@ -107,39 +95,39 @@ void Robot2Dog_Leg::createAllJoints_and_finishInitializing( phys::RigidBody& bod
 
   //joint2.setMotorTorque( 0.001 );
 
-  motor0 = new MotorJointController( joint0, lim0, MOTOR0_MAX_VELOCITY, MOTOR0_MAX_TORQUE ); // abduction
-  motor1 = new MotorJointController( joint1, lim1, MOTOR1_MAX_VELOCITY, MOTOR1_MAX_TORQUE ); // hip
-  motor2 = new MotorJointController( joint2, lim2, MOTOR2_MAX_VELOCITY, MOTOR2_MAX_TORQUE ); // knee
+  motor0 = new MotorJointController( joint0, lim0, MOTOR0_MAX_VELOCITY_DEG_S, MOTOR0_MAX_OUTPUT_TORQUE_NM ); // abduction
+  motor1 = new MotorJointController( joint1, lim1, MOTOR1_MAX_VELOCITY_DEG_S, MOTOR1_MAX_OUTPUT_TORQUE_NM ); // hip
+  motor2 = new MotorJointController( joint2, lim2, MOTOR2_MAX_VELOCITY_DEG_S, MOTOR2_MAX_OUTPUT_TORQUE_NM ); // knee
 
   //motor0.setDestPosDeg( 0.0 );
   //motor1.setDestPosDeg( MIN_POS1 );
   //motor2.setDestPosDeg( 0 );
 
-  start_point = leg_kinematics.forward( phys::JointAngles( 0, 0, 0 ) );
+  //start_point = leg_kinematics.forward( phys::JointAngles( 0, 0, 0 ) );
 
   initGoalPoints();
 }
 
 
-void Robot2Dog_Leg::update( double dt )
+void RobotDog_Leg::update( Real dt )
 {
   motor0->update( dt );
   motor1->update( dt );
   motor2->update( dt );
 }
 
-void Robot2Dog_Leg::draw() const
+void RobotDog_Leg::draw() const
 {
   //return;
 
-  Vector3 p0 = (leg_origin_world_mm / phys::MILLIMETERS_IN_METER) + leg_kinematics.hipOffset();
+  Vector3 p0 = (leg_origin_world_mm / MILLIMETERS_IN_METER) + leg_kinematics.hipOffset();
   //Vector3 p0 = leg_kinematics.hipOffset();
   Vector3 p0_world = dog_body.localPointToWorld( p0 );
 /*
-  double q0 = motor0->curPosRad();
+  Real q0 = motor0->curPosRad();
   
-  double sin0 = sin( q0 );
-  double cos0 = cos( q0 );
+  Real sin0 = std::sin( q0 );
+  Real cos0 = std::cos( q0 );
 
   Vector3 p1;
   p1.x = p0.x;

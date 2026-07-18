@@ -1,7 +1,7 @@
 #include "robot_dog_leg.h"
 
 
-bool Robot2Dog_Leg::moveFootTo( Vector3 const& target_local_pos_m ) // returns false, if can NOT move
+bool RobotDog_Leg::moveFootTo( Vector3 const& target_local_pos_m ) // returns false, if can NOT move
 {
   phys::JointAngles preferred_q;
   preferred_q.q0 = motor0->curPosRad();
@@ -21,10 +21,9 @@ bool Robot2Dog_Leg::moveFootTo( Vector3 const& target_local_pos_m ) // returns f
   return true;
 }
 
-void Robot2Dog_Leg::moveToNextGoalPoint( int next_goal_point_idx )
+void RobotDog_Leg::moveToNextGoalPoint( int next_goal_point_idx )
 {
   int goal_points_count = (int)goal_points.size();
-
   if ( goal_points_count == 0 )
     return;
 
@@ -33,39 +32,49 @@ void Robot2Dog_Leg::moveToNextGoalPoint( int next_goal_point_idx )
     prev_goal_point_idx = next_goal_point_idx;
     next_goal_point_idx = (prev_goal_point_idx + 1) % goal_points_count;
 
-    Vector3 const& p2 = goal_points[next_goal_point_idx].pos_local_m;
+    //GoalPoint const& gp1 = goal_points[prev_goal_point_idx];
+    GoalPoint const& gp2 = goal_points[next_goal_point_idx];
+
+    //Vector3 const& p1 = gp1.p;
+    Vector3 const& p2 = gp2.pos_local_m;
+
+    //Real progress = elapsed / gp2.duration;
+    //Vector3 target = Vector3::lerpVector( p1, p2, progress );
+
     if ( moveFootTo( p2 ) )
       return;
   }
 
-  printf( "Robot2Dog_Leg::moveToNextGoalPoint()  no reachable goal points\r\n" );
+  printf( "RobotDog_Leg::moveToNextGoalPoint( next_goal_point_idx %d )  no reachable goal points\r\n", next_goal_point_idx );
   throw;
 }
 
-void Robot2Dog_Leg::initGoalPoints()
+void RobotDog_Leg::initGoalPoints()
 {
-  double switch_to_dist = 0.1;
+  Real switch_to_dist = 5.0f;
 
-  goal_points.push_back( GoalPoint( -250, 0,   60, 10, switch_to_dist ) );
-  goal_points.push_back( GoalPoint( -150, 0,  110, 10, switch_to_dist ) );
-  goal_points.push_back( GoalPoint( -250, 0,  -60, 10, switch_to_dist ) );
-  goal_points.push_back( GoalPoint( -150, 0, -120, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint(   0, 0, -370, 10, switch_to_dist ) );
+
+  goal_points.push_back( GoalPoint( 230, 0,   70, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint( 250, 0,   60, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint( 250, 0,  -60, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint( 150, 0, -120, 10, switch_to_dist ) );
 
   goal_points.push_back( GoalPoint(   120, 0, -300, 10, switch_to_dist ) );
-  //goal_points.push_back( GoalPoint(   120, 0, -200, 10, switch_to_dist ) );
   goal_points.push_back( GoalPoint(   180, 0, -290, 10, switch_to_dist ) );
 
-  //goal_points.push_back( GoalPoint(     0, 0, -195, 10, switch_to_dist ) );
-  //goal_points.push_back( GoalPoint(     0, 0, -350, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint(   0, 0, -350, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint(   0, 0, -360, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint(   0, 0, -370, 10, switch_to_dist ) );
 
-  goal_points.push_back( GoalPoint(    0, -150, -195, 10, switch_to_dist ) );
-  goal_points.push_back( GoalPoint(    0,  100, -350, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint(   0, -50, -280, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint(   0,  50, -350, 10, switch_to_dist ) );
 
   Vector3 const& p2 = goal_points[0].pos_local_m;
   moveFootTo( p2 );
 }
 
-void Robot2Dog_Leg::processGoalPoints()
+void RobotDog_Leg::processGoalPoints()
 {
   int goal_points_count = (int)goal_points.size();
   if ( goal_points_count == 0 )
@@ -75,7 +84,7 @@ void Robot2Dog_Leg::processGoalPoints()
 
   GoalPoint const& next_gp = goal_points[next_goal_point_idx];
 
-  Vector3 const& p0 = (prev_goal_point_idx < 0) ? start_point : goal_points[prev_goal_point_idx].pos_local_m;
+  //Vector3 const& p0 = (prev_goal_point_idx < 0) ? start_point : goal_points[prev_goal_point_idx].pos_local_m;
   Vector3 const& p1 = next_gp.pos_local_m;
 
   phys::JointAngles ja;
@@ -85,9 +94,13 @@ void Robot2Dog_Leg::processGoalPoints()
 
   Vector3 current_local_m = leg_kinematics.forward( ja );
 
-  double dist_to_goal = current_local_m.distTo( p1 );
+  Real dist_to_goal = current_local_m.distTo( p1 );
 
-  if ( dist_to_goal <= next_gp.switch_dist_m )
+  if ( !was_moved_to_first_goal_point || dist_to_goal <= next_gp.switch_dist_m )
+  {
+    was_moved_to_first_goal_point = true;
+    //HAL_Delay( 800 );
     moveToNextGoalPoint( next_goal_point_idx );
+  }
 }
 

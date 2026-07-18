@@ -146,6 +146,7 @@
     <ClCompile Include="src\robots\robot_dog.cpp" />
     <ClCompile Include="src\robots\robot_dog_leg.cpp" />
     <ClCompile Include="src\robots\robot_dog_leg_goalpoints.cpp" />
+    <ClCompile Include="src\robots\simple_jump.cpp" />
     <ClCompile Include="src\simple_robots_for_test\robot1_simple.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -153,9 +154,11 @@
     <ClInclude Include="src\main\world.h" />
     <ClInclude Include="src\robots\gait_generator.h" />
     <ClInclude Include="src\robots\leg_kinematics.h" />
+    <ClInclude Include="src\robots\motors_consts.h" />
     <ClInclude Include="src\robots\motor_joint_controller.h" />
     <ClInclude Include="src\robots\robot_dog.h" />
     <ClInclude Include="src\robots\robot_dog_leg.h" />
+    <ClInclude Include="src\robots\simple_jump.h" />
     <ClInclude Include="src\simple_robots_for_test\robot1_simple.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

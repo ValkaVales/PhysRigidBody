@@ -43,7 +43,7 @@ private:
   phys::PhysicsWorld phys_world;
 
   //Robot1 robot1;
-  Robot2Dog robot1;
+  RobotDog robot1;
 
   MinMaxCur minmax_kinetic_energy;
   MinMaxCur minmax_linear_momentum;

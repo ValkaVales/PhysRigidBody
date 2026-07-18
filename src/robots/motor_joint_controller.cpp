@@ -5,13 +5,13 @@
 
 
 // gains
-const double POS_KP = 10.0;   // [1/s]
-//const double VEL_KP = 0.1;   // [torque / (rad/s)]
+const Real POS_KP = 10.0;   // [1/s]
+//const Real VEL_KP = 0.1;   // [torque / (rad/s)]
 
-const double VEL_RESPONSE = 0.9;  // 0..1 : какую долю ошибки скорости хотим убрать за этот шаг
+const Real VEL_RESPONSE = 0.9;  // 0..1 : какую долю ошибки скорости хотим убрать за этот шаг
 
 
-MotorJointController::MotorJointController( phys::HingeJoint& joint, phys::JointLimits limits, double total_max_velocity, double total_max_torque )
+MotorJointController::MotorJointController( phys::HingeJoint& joint, phys::JointLimits limits, Real total_max_velocity, Real total_max_torque )
   : joint   ( joint )
   , limits  ( limits )
 
@@ -29,11 +29,11 @@ MotorJointController::MotorJointController( phys::HingeJoint& joint, phys::Joint
   ZgAssert( this->total_max_velocity > BIG_EPSILON );
 }
 
-double MotorJointController::curPosDeg() const
+Real MotorJointController::curPosDeg() const
 {
   return RAD2DEG( curPosRad() );
 }
-double MotorJointController::curVelocityDeg() const
+Real MotorJointController::curVelocityDeg() const
 {
   return RAD2DEG( curVelocityRad() );
 }
@@ -43,31 +43,31 @@ void MotorJointController::setIdle()
   mode = MODE_IDLE;
 }
 
-void MotorJointController::setDestPosDeg( double pos )
+void MotorJointController::setDestPosDeg( Real pos )
 {
   setDestPosRad( DEG2RAD( pos ) );
 }
 
-void MotorJointController::setDestPosRad( double pos )
+void MotorJointController::setDestPosRad( Real pos )
 {
   mode = MODE_POSITION;
   dest_pos = pos;
   toRange( dest_pos, limits.min_angle_rad, limits.max_angle_rad );
 }
 
-void MotorJointController::setDestVelocityDeg( double velocity )
+void MotorJointController::setDestVelocityDeg( Real velocity )
 {
   setDestVelocityRad( DEG2RAD( velocity ) );
 }
 
-void MotorJointController::setDestVelocityRad( double velocity )
+void MotorJointController::setDestVelocityRad( Real velocity )
 {
   mode = MODE_VELOCITY;
   dest_velocity = velocity;
   toRange( dest_velocity, -max_velocity, max_velocity );
 }
 
-void MotorJointController::setMaxVelocityDeg( double max_velocity )
+void MotorJointController::setMaxVelocityDeg( Real max_velocity )
 {
   this->max_velocity = DEG2RAD( max_velocity );
   toRange( this->max_velocity, 0.0, total_max_velocity );
@@ -76,13 +76,13 @@ void MotorJointController::setMaxVelocityDeg( double max_velocity )
     toRange( dest_velocity, -this->max_velocity, this->max_velocity );
 }
 
-void MotorJointController::setMaxTorque( double max_torque )
+void MotorJointController::setMaxTorque( Real max_torque )
 {
   this->max_torque = max_torque;
   toRange( this->max_torque, 0.0, total_max_torque );
 }
 
-void MotorJointController::update( double dt )
+void MotorJointController::update( Real dt )
 {
   //cur_torque = 0.0;
   switch ( mode )
@@ -106,11 +106,11 @@ void MotorJointController::update( double dt )
     return;
   }
 
-  double cur_pos = curPosRad();
-  double cur_vel = curVelocityRad();
+  Real cur_pos = curPosRad();
+  Real cur_vel = curVelocityRad();
 
   cur_torque = 0.0;
-  double target_vel = 0.0;
+  Real target_vel = 0.0;
 
   if ( mode == MODE_VELOCITY )
   {
@@ -118,22 +118,22 @@ void MotorJointController::update( double dt )
   } else
   if ( mode == MODE_POSITION )
   {
-    double pos_error = dest_pos - cur_pos;
+    Real pos_error = dest_pos - cur_pos;
 
     target_vel = POS_KP * pos_error;
     toRange( target_vel, -max_velocity, max_velocity );
   }
 
-  double vel_error = target_vel - cur_vel;
+  Real vel_error = target_vel - cur_vel;
   
-  double K = joint.hingeAngularMassInv();
+  Real K = joint.hingeAngularMassInv();
   if ( K > PHYS_EPSILON )
   {
     // 0..1 : какую долю ошибки скорости хотим убрать за этот шаг
-    double velGain = VEL_RESPONSE;
+    Real velGain = VEL_RESPONSE;
 
-    double deltaW_desired = velGain * vel_error;
-    double impulse = deltaW_desired / K;
+    Real deltaW_desired = velGain * vel_error;
+    Real impulse = deltaW_desired / K;
     cur_torque = impulse / dt;
   }
 

@@ -22,45 +22,45 @@ private:
 
   phys::JointLimits limits;
 
-  double total_max_velocity;
-  double total_max_torque;
+  Real total_max_velocity;
+  Real total_max_torque;
 
-  double dest_pos;
-  double dest_velocity;
+  Real dest_pos;
+  Real dest_velocity;
 
-  double max_velocity;
-  double max_torque;
+  Real max_velocity;
+  Real max_torque;
 
-  //double cur_torque;
+  //Real cur_torque;
 
 public:
-  MotorJointController( phys::HingeJoint& joint, phys::JointLimits limits, double total_max_velocity, double total_max_torque );
+  MotorJointController( phys::HingeJoint& joint, phys::JointLimits limits, Real total_max_velocity, Real total_max_torque );
 
   Mode curMode() const { return mode; }
 
-  void update( double dt );
+  void update( Real dt );
 
-  inline double curPosRad     () const { return joint.currentHingeAngle();  }
-  inline double curVelocityRad() const { return joint.curAngleVelocity();  }
+  inline Real curPosRad     () const { return joint.currentHingeAngle();  }
+  inline Real curVelocityRad() const { return joint.curAngleVelocity();  }
 
-  double curPosDeg     () const;
-  double curVelocityDeg() const;
+  Real curPosDeg     () const;
+  Real curVelocityDeg() const;
   
-  //double curTorqueRad  () const { return cur_torque; }
+  //Real curTorqueRad  () const { return cur_torque; }
 
-  double destPosDeg      () const { return dest_pos; }
-  double destVelocityDeg () const { return dest_velocity; }
+  Real destPosDeg      () const { return dest_pos; }
+  Real destVelocityDeg () const { return dest_velocity; }
 
-  double maxVelocityDeg  () const { return max_velocity; }
-  double maxTorqueDeg    () const { return max_torque; }
+  Real maxVelocityDeg  () const { return max_velocity; }
+  Real maxTorqueDeg    () const { return max_torque; }
 
   void setIdle();
-  void setDestPosDeg      ( double pos );
-  void setDestPosRad      ( double pos );
-  void setDestVelocityDeg ( double velocity );
-  void setDestVelocityRad ( double velocity );
+  void setDestPosDeg      ( Real pos );
+  void setDestPosRad      ( Real pos );
+  void setDestVelocityDeg ( Real velocity );
+  void setDestVelocityRad ( Real velocity );
 
-  void setMaxVelocityDeg ( double max_velocity );
-  void setMaxTorque      ( double max_torque);
+  void setMaxVelocityDeg ( Real max_velocity );
+  void setMaxTorque      ( Real max_torque);
 };
 

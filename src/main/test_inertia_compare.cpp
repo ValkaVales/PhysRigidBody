@@ -115,14 +115,15 @@ void testCompareRodInertias( int N, u32 seed )
     Vector3 p2_cm = center_cm + half;
 
     // Перевод в SI
-    const double mass_kg = mass_g / phys::GRAMS_IN_KG;
-    const double full_len_m = full_len_cm / phys::MILLIMETERS_IN_METER;
-    const double diameter_m = diameter_cm / phys::MILLIMETERS_IN_METER;
-    const double radius_m = radius_cm / phys::MILLIMETERS_IN_METER;
-    const double cylinder_len_m = full_len_m - 2.0 * radius_m;
-    const Vector3 center_m = center_cm / phys::MILLIMETERS_IN_METER;
-    const Vector3 p1_m = p1_cm / phys::MILLIMETERS_IN_METER;
-    const Vector3 p2_m = p2_cm / phys::MILLIMETERS_IN_METER;
+    const double  mass_kg         = mass_g      / GRAMS_IN_KG;
+    const double  full_len_m      = full_len_cm / MILLIMETERS_IN_METER;
+    const double  diameter_m      = diameter_cm / MILLIMETERS_IN_METER;
+    const double  radius_m        = radius_cm   / MILLIMETERS_IN_METER;
+    const double  cylinder_len_m  = full_len_m - 2.0 * radius_m;
+
+    const Vector3 center_m        = center_cm   / MILLIMETERS_IN_METER;
+    const Vector3 p1_m            = p1_cm       / MILLIMETERS_IN_METER;
+    const Vector3 p2_m            = p2_cm       / MILLIMETERS_IN_METER;
 
     if ( cylinder_len_m <= BIG_EPSILON )
       continue;
@@ -419,9 +420,9 @@ static bool runOneReferenceCase( RefCase const& tc )
 {
   std::cout << "\n=== Reference case: " << tc.name << " ===\n";
 
-  const double mass_kg = tc.mass_g / phys::GRAMS_IN_KG;
-  const double full_len_m = tc.full_len_cm / phys::MILLIMETERS_IN_METER;
-  const double diameter_m = tc.diameter_cm / phys::MILLIMETERS_IN_METER;
+  const double mass_kg    = tc.mass_g      / GRAMS_IN_KG;
+  const double full_len_m = tc.full_len_cm / MILLIMETERS_IN_METER;
+  const double diameter_m = tc.diameter_cm / MILLIMETERS_IN_METER;
   const double radius_m = diameter_m * 0.5;
   const double cylinder_len_m = full_len_m - 2.0 * radius_m;
 
@@ -431,8 +432,8 @@ static bool runOneReferenceCase( RefCase const& tc )
     return false;
   }
 
-  Vector3 p1 = tc.p1_cm / phys::MILLIMETERS_IN_METER;
-  Vector3 p2 = tc.p2_cm / phys::MILLIMETERS_IN_METER;
+  Vector3 p1 = tc.p1_cm / MILLIMETERS_IN_METER;
+  Vector3 p2 = tc.p2_cm / MILLIMETERS_IN_METER;
   Vector3 center = ( p1 + p2 ) * 0.5;
 
   Vector3 xAxis, yAxis, zAxis;

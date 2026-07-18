@@ -8,25 +8,26 @@
 using namespace zygo;
 
 
-class Robot2Dog_Leg
+class RobotDog_Leg
 {
 private:
   struct GoalPoint
   {
-    Vector3 pos_local_m; // Local coordinate
-    double duration_s; // TODO: use it!
-    double switch_dist_m;
+    Vector3 pos_local_m;
+    Real duration_s; // TODO: use it
+    Real max_duration_s; // TODO: terminate movement to this point if exceeded
+    Real switch_dist_m;
 
-    GoalPoint( Vector3 const& pos_local_m, double duration_s, double switch_dist_mm ) // TODO: make local, not global coordinates!
+    GoalPoint( Vector3 const& pos_local_m, Real duration_s, Real switch_dist_mm )
       : pos_local_m   ( pos_local_m )
       , duration_s    ( duration_s )
-      , switch_dist_m ( switch_dist_mm / phys::MILLIMETERS_IN_METER )
+      , switch_dist_m ( switch_dist_mm / MILLIMETERS_IN_METER )
     {}
 
-    GoalPoint( double x_local_mm, double y_local_mm, double z_local_mm, double duration_s, double switch_dist_mm )
-      : pos_local_m   ( x_local_mm / phys::MILLIMETERS_IN_METER, y_local_mm / phys::MILLIMETERS_IN_METER, z_local_mm / phys::MILLIMETERS_IN_METER )
+    GoalPoint( Real x_local_mm, Real y_local_mm, Real z_local_mm, Real duration_s, Real switch_dist_mm )
+      : pos_local_m   ( x_local_mm / MILLIMETERS_IN_METER, y_local_mm / MILLIMETERS_IN_METER, z_local_mm / MILLIMETERS_IN_METER )
       , duration_s    ( duration_s )
-      , switch_dist_m ( switch_dist_mm / phys::MILLIMETERS_IN_METER )
+      , switch_dist_m ( switch_dist_mm / MILLIMETERS_IN_METER )
     {}
   };
 
@@ -56,10 +57,15 @@ private:
 
   std::vector<GoalPoint> goal_points;
   int prev_goal_point_idx;
-  Vector3 start_point;
+  bool was_moved_to_first_goal_point;
 
 public:
-  Robot2Dog_Leg( phys::ArticulatedBody * co, phys::RigidBody& dog_body, Vector3 const& leg_origin_world_mm, bool inverted_x = false );
+  RobotDog_Leg(
+  	  phys::ArticulatedBody * co
+  	, phys::RigidBody& dog_body
+  	, Vector3 const& leg_origin_world_mm
+  	, bool inverted_x = false
+  	);
 
   void createAllObjects();
   void createAllJoints_and_finishInitializing( phys::RigidBody& body );
@@ -74,13 +80,10 @@ public:
 
   Vector3 const& legOriginWorldMm() const { return leg_origin_world_mm; }
 
-  //void setJointTargets( double q0, double q1, double q2 );
-  //void setJointTorques( double t0, double t1, double t2 );
-
-  bool moveFootTo( Vector3 const& target_pos ); // returns false, if can NOT move
+  bool moveFootTo( Vector3 const& target_local_pos_m ); // returns false, if can NOT move
 
   //
-  void update( double dt );
+  void update( Real dt );
   void processGoalPoints();
 
   // overrided

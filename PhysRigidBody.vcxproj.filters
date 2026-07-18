@@ -42,6 +42,9 @@
     <ClCompile Include="src\robots\robot_dog_leg_goalpoints.cpp">
       <Filter>robots</Filter>
     </ClCompile>
+    <ClCompile Include="src\robots\simple_jump.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\main\world.h">
@@ -66,6 +69,12 @@
       <Filter>robots</Filter>
     </ClInclude>
     <ClInclude Include="src\robots\robot_dog_leg.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\motors_consts.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\simple_jump.h">
       <Filter>robots</Filter>
     </ClInclude>
   </ItemGroup>

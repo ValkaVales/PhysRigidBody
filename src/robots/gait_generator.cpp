@@ -1,4 +1,5 @@
 #include "gait_generator.h"
+#include <zygo/core/assert.h>
 #include <zygo/math/common/scalar.h>
 #include <math.h>
 
@@ -18,18 +19,18 @@ GaitParams GaitGenerator::makeGaitParams( DogGaitType type )
 
   p.gait_type = type;
 
-  p.lateral_offset = 0.000;
-  p.neutral_x      = 0.000;
-  p.neutral_y      = 0.000;
+  p.lateral_offset = REAL_ZERO;
+  p.neutral_x      = REAL_ZERO;
+  p.neutral_y      = REAL_ZERO;
 
-  p.lateral_sway_amp      = 0.0;
-  p.longitudinal_sway_amp = 0.0;
+  p.lateral_sway_amp      = REAL_ZERO;
+  p.longitudinal_sway_amp = REAL_ZERO;
 
   switch ( type )
   {
   case DogGaitType::CRAWL1:
-    p.period         = 5.00;
-    p.duty_factor    = 0.80;
+    p.period         = 5.0;
+    p.duty_factor    = 0.8;
 
     p.swing_peak_pos           = 0.75;
     p.swing_front_arrive_phase = 0.9;
@@ -46,7 +47,7 @@ GaitParams GaitGenerator::makeGaitParams( DogGaitType type )
     //p.neutral_x       = -0.050;
     break;
   case DogGaitType::CRAWL2:
-    p.period         = 5.00;
+    p.period         = 5.0;
     p.duty_factor    = 0.75;
 
     p.swing_peak_pos           = 0.75;
@@ -61,7 +62,7 @@ GaitParams GaitGenerator::makeGaitParams( DogGaitType type )
     p.lateral_sway_amp      = 0.06;
     p.longitudinal_sway_amp = 0.05;
 
-    p.neutral_x       = -0.050;
+    p.neutral_x       = -0.05;
     break;
   case DogGaitType::CRAWL3:
     p.period          = 5.0;
@@ -104,10 +105,12 @@ GaitParams GaitGenerator::makeGaitParams( DogGaitType type )
     p.swing_front_arrive_phase  = 0.8;
 
     p.step_height     = 0.07;
-    p.step_length_x   = 0.22;
+    p.step_length_x   = 0.2;//0.22;
     p.step_length_y   = 0.0;
 
-    p.body_height = 0.28;
+    p.body_height     = 0.28;
+
+    p.neutral_x       = 0.02; // ! check
 
     p.lateral_sway_amp      = 0.05;
     p.longitudinal_sway_amp = 0.02;
@@ -164,25 +167,25 @@ GaitParams GaitGenerator::makeGaitParams( DogGaitType type )
     p.period          = 1.2;//0.5;
     p.duty_factor     = 0.5;
 
-    p.swing_peak_pos           = 0.60;
+    p.swing_peak_pos           = 0.6;
     p.swing_front_arrive_phase = 0.88;
 
-    p.step_height     = 0.100;
-    p.step_length_x   = 0.300;
-    p.step_length_y   = 0.000;
+    p.step_height     = 0.1;
+    p.step_length_x   = 0.3;
+    p.step_length_y   = 0.0;
 
-    p.body_height     = 0.310;
+    p.body_height     = 0.31;
     break;
   case DogGaitType::GALLOP:
     p.period          = 0.8;// 0.35;
     p.duty_factor     = 0.5;
 
-    p.swing_peak_pos           = 0.65; // максимум подъёма ближе к передней точке
-    p.swing_front_arrive_phase = 0.9; // за первые 90% swing-фазы стопа переносится вперёд, а последние 10% в основном опускается вниз
+    p.swing_peak_pos           = 0.65;
+    p.swing_front_arrive_phase = 0.9; // During the first 90% of the swing phase, the foot is carried forward, and during the last 10%, it is mainly lowered down
 
-    p.step_height     = 0.090;
-    p.step_length_x   = 0.320;
-    p.step_length_y   = 0.000;
+    p.step_height     = 0.09;
+    p.step_length_x   = 0.32;
+    p.step_length_y   = 0.0;
 
     p.body_height     = 0.315;
     break;
@@ -197,7 +200,7 @@ GaitParams GaitGenerator::makeGaitParams( DogGaitType type )
 GaitParams GaitGenerator::blendGaitParams(
   GaitParams const& a,
   GaitParams const& b,
-  double t
+  Real t
 )
 {
   to01range( t );
@@ -230,12 +233,12 @@ GaitParams GaitGenerator::blendGaitParams(
 }
 
 
-double GaitGenerator::getTransitionBlendK( double global_time ) const
+Real GaitGenerator::getTransitionBlendK( double global_time ) const
 {
   if ( !switch_active )
-    return 1.0;
+    return REAL_ONE;
 
-  double t = ( global_time - switch_start_time ) / switch_duration;
+  Real t = Real((global_time - switch_start_time) / switch_duration);
   to01range( t );
 
   return smooth01( t );
@@ -246,9 +249,8 @@ GaitParams GaitGenerator::getCurrentGeomParams( double global_time ) const
   if ( !switch_active )
     return params;
 
-  double k = getTransitionBlendK( global_time );
-
-  if ( k >= 1.0 )
+  Real k = getTransitionBlendK( global_time );
+  if ( ge( k, REAL_ONE ) )
     return params;
 
   return blendGaitParams( transition_from_params, params, k );
@@ -259,17 +261,14 @@ void GaitGenerator::setGaitTypeHard( DogGaitType type )
   params = makeGaitParams( type );
   transition_from_params = params;
 
-  phase_addon_on_switch.fill( 0.0 );
+  phase_addon_on_switch.fill( REAL_ZERO );
   stance_hold_active.fill( false );
 
   switch_active = false;
 }
 
 
-void GaitGenerator::setGaitTypeSmooth(
-  DogGaitType new_type,
-  double global_time
-)
+void GaitGenerator::setGaitTypeSmooth( DogGaitType new_type, double global_time )
 {
   if ( params.gait_type == new_type )
     return;
@@ -279,60 +278,32 @@ void GaitGenerator::setGaitTypeSmooth(
   GaitParams new_params = makeGaitParams( new_type );
 
   GaitCommand zero_cmd;
-  zero_cmd.vx       = 0.0;
-  zero_cmd.vy       = 0.0;
-  zero_cmd.yaw_rate = 0.0;
+  zero_cmd.vx       = REAL_ZERO;
+  zero_cmd.vy       = REAL_ZERO;
+  zero_cmd.yaw_rate = REAL_ZERO;
 
   for ( int i = 0; i < 4; ++i )
   {
     DogLegId leg_id = static_cast<DogLegId>( i );
 
-    double old_addon = getCurrentPhaseAddon( leg_id, global_time );
+    Real old_addon = getCurrentPhaseAddon( leg_id, global_time );
+    Real old_phase = calcPhase( old_phase_params, leg_id, global_time, old_addon );
 
-    double old_phase = calcPhase(
-      old_phase_params,
-      leg_id,
-      global_time,
-      old_addon
-    );
+    GaitPhaseInfo old_info = decodePhase( old_phase_params, old_phase );
+    Vector3 old_target = evalFootTargetByPhaseInfo( old_geom_params, leg_id, old_info, zero_cmd );
 
-    GaitPhaseInfo old_info = decodePhase(
-      old_phase_params,
-      old_phase
-    );
+    Real desired_new_phase = encodePhase( new_params, old_info );
+    Real canonical_new_phase = calcPhase( new_params, leg_id, global_time, 0.0 );
 
-    Vector3 old_target = evalFootTargetByPhaseInfo(
-      old_geom_params,
-      leg_id,
-      old_info,
-      zero_cmd
-    );
+    phase_addon_on_switch[i] = fractionalPartSigned( desired_new_phase - canonical_new_phase );
 
-    double desired_new_phase = encodePhase(
-      new_params,
-      old_info
-    );
-
-    double canonical_new_phase = calcPhase(
-      new_params,
-      leg_id,
-      global_time,
-      0.0
-    );
-
-    phase_addon_on_switch[ i ] = fractionalPartSigned(
-      desired_new_phase - canonical_new_phase
-    );
-
-    // If the foot was standing on the ground, do not let the new gait
-    // pull it forward along the ground. Keep it locked until the new
-    // stance trajectory catches this point from the correct side.
+    // If the foot was standing on the ground, do not let the new gait pull it forward along the ground.
+    // Keep it locked until the new stance trajectory catches this point from the correct side.
     if ( !old_info.is_swing )
     {
       stance_hold_pos[ i ]    = old_target;
       stance_hold_active[ i ] = true;
-    }
-    else
+    } else
     {
       stance_hold_active[ i ] = false;
     }
@@ -345,73 +316,68 @@ void GaitGenerator::setGaitTypeSmooth(
   switch_active     = true;
 }
 
-// "Затухание": Тут phase_addon постепенно уходит в ноль.
-// Значит, после перехода походка не остаётся в “искажённой” фазировке навсегда, а плавно приходит к нормальному TROT, WALK, GALLOP и так далее.
-double GaitGenerator::getCurrentPhaseAddon(
-  DogLegId leg_id,
-  double global_time
-) const
+// "Fading": Here, phase_addon gradually fades to zero.
+// This means that after the transition, the gait doesn't remain in a "distorted" phasing forever, but smoothly transitions to normal TROT, WALK, GALLOP, and so on.
+Real GaitGenerator::getCurrentPhaseAddon( DogLegId leg_id, double global_time ) const
 {
   if ( !switch_active )
-    return 0.0;
+    return REAL_ZERO;
 
-  double t = getTransitionBlendK( global_time );
+  Real t = getTransitionBlendK( global_time );
 
-  if ( t <= 0.0 )
+  if ( le( t, REAL_ZERO ) )
     return phase_addon_on_switch[ static_cast<int>( leg_id ) ];
 
-  if ( t >= 1.0 )
-    return 0.0;
+  if ( ge( t, REAL_ONE ) )
+    return REAL_ZERO;
 
-  double k = 1.0 - smooth01( t );
-
+  Real k = REAL_ONE - smooth01( t );
   return phase_addon_on_switch[ static_cast<int>( leg_id ) ] * k;
 }
 
 
-
-double GaitGenerator::smooth01( double t )
+Real GaitGenerator::smooth01( Real t )
 {
   to01range( t );
   return t * t * (3.0 - 2.0 * t);
 }
+/*
+Real GaitGenerator::parabola01( Real t )
+{
+  // 0 -> 0
+  // 0.5 -> 1
+  // 1 -> 0
+  return 4.0f * t * (REAL_ONE - t);
+}
+*/
 
-double GaitGenerator::swingXProgress01( double t, double arrive_phase )
+Real GaitGenerator::swingXProgress01( Real t, Real arrive_phase )
 {
   to01range( t );
-  toRange( arrive_phase, 0.05, 1.0 );
+  toRange( arrive_phase, Real(0.05), REAL_ONE );
 
-  if ( t >= arrive_phase )
-    return 1.0;
+  if ( ge( t, arrive_phase ) )
+    return REAL_ONE;
 
   return smooth01( t / arrive_phase );
 }
 
-double GaitGenerator::parabola01( double t )
-{
-  // 0 -> 0, 0.5 -> 1, 1 -> 0
-  return 4.0 * t * (1.0 - t);
-}
-
-double GaitGenerator::skewedBump01( double t, double peak_pos )
+Real GaitGenerator::skewedBump01( Real t, Real peak_pos )
 {
   to01range( t );
-  toRange( peak_pos, 0.05, 0.95 );
+  toRange( peak_pos, Real(0.05), Real(0.95) );
 
   if ( t < peak_pos )
   {
-    double u = t / peak_pos;
+    Real u = t / peak_pos;
     return smooth01( u );
   }
 
-  double u = ( t - peak_pos ) / ( 1.0 - peak_pos );
-  return 1.0 - smooth01( u );
+  Real u = (t - peak_pos) / (REAL_ONE - peak_pos);
+  return REAL_ONE - smooth01( u );
 }
 
-double GaitGenerator::getPhaseOffset(
-  DogGaitType gait_type,
-  DogLegId leg_id
-)
+Real GaitGenerator::getPhaseOffset( DogGaitType gait_type, DogLegId leg_id )
 {
   switch ( gait_type )
   {
@@ -431,7 +397,7 @@ double GaitGenerator::getPhaseOffset(
   case DogGaitType::CRAWL4:
   case DogGaitType::WALK1:
   case DogGaitType::WALK2:
-    switch ( leg_id ) // Латеральная последовательность
+    switch ( leg_id ) // Lateral sequence
     {
     case DogLegId::RearLeft:   return 0.75;
     case DogLegId::FrontLeft:  return 0.50;
@@ -441,7 +407,7 @@ double GaitGenerator::getPhaseOffset(
     break;
 
   case DogGaitType::WALK3:
-    switch ( leg_id ) // Латеральная последовательность
+    switch ( leg_id ) // Lateral sequence (TODO: maybe change)
     {
     case DogLegId::RearLeft:   return 0.75;
     case DogLegId::RearRight:  return 0.50;
@@ -463,115 +429,88 @@ double GaitGenerator::getPhaseOffset(
     break;
   }
 
-  return 0.0;
+  return REAL_ZERO;
 }
 
 
-double GaitGenerator::calcPhase(
-  GaitParams const& p,
-  DogLegId leg_id,
-  double global_time,
-  double phase_addon
-)
+Real GaitGenerator::calcPhase( GaitParams const& p, DogLegId leg_id, double global_time, Real phase_addon )
 {
-  double base_phase = global_time / p.period;
-
-  return fractionalPart(
-    base_phase +
-    getPhaseOffset( p.gait_type, leg_id ) +
-    phase_addon
-  );
+  Real base_phase = Real(global_time / p.period);
+  return fractionalPart( base_phase + getPhaseOffset( p.gait_type, leg_id ) + phase_addon );
 }
 
-
-GaitPhaseInfo GaitGenerator::decodePhase(
-  GaitParams const& p,
-  double phase
-)
+GaitPhaseInfo GaitGenerator::decodePhase( GaitParams const& p, Real phase )
 {
+  ZgAssert( p.duty_factor >= 0.01f && p.duty_factor <= 0.99f );
+
   GaitPhaseInfo info;
 
   if ( phase < p.duty_factor )
   {
     info.is_swing    = false;
     info.local_phase = phase / p.duty_factor;
-  }
-  else
+  } else
   {
     info.is_swing    = true;
-    info.local_phase = ( phase - p.duty_factor ) / ( 1.0 - p.duty_factor );
+    info.local_phase = (phase - p.duty_factor) / (REAL_ONE - p.duty_factor);
   }
 
   to01range( info.local_phase );
-
   return info;
 }
 
-double GaitGenerator::encodePhase(
-  GaitParams const& p,
-  GaitPhaseInfo const& info
-)
+Real GaitGenerator::encodePhase( GaitParams const& p, GaitPhaseInfo const& info )
 {
-  double t = info.local_phase;
+  Real t = info.local_phase;
   to01range( t );
 
   if ( info.is_swing )
-    return p.duty_factor + t * ( 1.0 - p.duty_factor );
+    return p.duty_factor + t * (REAL_ONE - p.duty_factor);
 
   return t * p.duty_factor;
 }
 
-Vector3 GaitGenerator::getNeutralFootPos(
-  GaitParams const& p,
-  DogLegId leg_id
-)
+Vector3 GaitGenerator::getNeutralFootPos( GaitParams const& p, DogLegId leg_id )
 {
   Vector3 res;
-
   res.x = p.neutral_x;
 
-  double side = 0.0;
+  Real side = REAL_ZERO;
 
   switch ( leg_id )
   {
   case DogLegId::FrontLeft:
   case DogLegId::RearLeft:
-    side = +1.0;
+    side = +REAL_ONE;
     break;
 
   case DogLegId::FrontRight:
   case DogLegId::RearRight:
-    side = -1.0;
+    side = -REAL_ONE;
     break;
   }
 
   res.y = p.neutral_y + side * p.lateral_offset;
   res.z = -p.body_height;
-
   return res;
 }
 
 
-Vector3 GaitGenerator::evalStance(
-  GaitParams const& p,
-  DogLegId leg_id,
-  double local_phase,
-  GaitCommand const& cmd
-)
+Vector3 GaitGenerator::evalStance( GaitParams const& p, DogLegId leg_id, Real local_phase, GaitCommand const& cmd )
 {
   Vector3 neutral = getNeutralFootPos( p, leg_id );
 
-  double s = local_phase;// smooth01( local_phase );
+  Real s = local_phase;
 
-  double step_x = p.step_length_x;
-  double step_y = p.step_length_y;
+  Real step_x = p.step_length_x;
+  Real step_y = p.step_length_y;
 
-  // TODO: привязать к cmd.vx/cmd.vy
-  double x_front = neutral.x + 0.5 * step_x;
-  double x_back  = neutral.x - 0.5 * step_x;
+  // TODO: bind to cmd.vx/cmd.vy
+  Real x_front = neutral.x + REAL_HALF * step_x;
+  Real x_back  = neutral.x - REAL_HALF * step_x;
 
-  double y_outer = neutral.y + 0.5 * step_y;
-  double y_inner = neutral.y - 0.5 * step_y;
+  Real y_outer = neutral.y + REAL_HALF * step_y;
+  Real y_inner = neutral.y - REAL_HALF * step_y;
 
   Vector3 p0( x_front, y_outer, neutral.z );
   Vector3 p1( x_back,  y_inner, neutral.z );
@@ -579,109 +518,108 @@ Vector3 GaitGenerator::evalStance(
   return Vector3::lerpVectors( p0, p1, s );
 }
 
-Vector3 GaitGenerator::evalSwing(
-  GaitParams const& p,
-  DogLegId leg_id,
-  double local_phase,
-  GaitCommand const& cmd
-)
+Vector3 GaitGenerator::evalSwing( GaitParams const& p, DogLegId leg_id, Real local_phase, GaitCommand const& cmd )
 {
   Vector3 neutral = getNeutralFootPos( p, leg_id );
 
-  //double s = smooth01( local_phase );
-  double t  = local_phase;
-  double sx = swingXProgress01( t, p.swing_front_arrive_phase );
+  //Real s = smooth01( local_phase );
+  Real t  = local_phase;
+  Real sx = swingXProgress01( t, p.swing_front_arrive_phase );
 
-  double step_x = p.step_length_x;
-  double step_y = p.step_length_y;
+  Real step_x = p.step_length_x;
+  Real step_y = p.step_length_y;
 
-  double x_back  = neutral.x - 0.5 * step_x;
-  double x_front = neutral.x + 0.5 * step_x;
+  Real x_back  = neutral.x - REAL_HALF * step_x;
+  Real x_front = neutral.x + REAL_HALF * step_x;
 
-  double y_inner = neutral.y - 0.5 * step_y;
-  double y_outer = neutral.y + 0.5 * step_y;
+  Real y_inner = neutral.y - REAL_HALF * step_y;
+  Real y_outer = neutral.y + REAL_HALF * step_y;
 
   Vector3 p0( x_back,  y_inner, neutral.z );
   Vector3 p1( x_front, y_outer, neutral.z );
 
   Vector3 res = Vector3::lerpVectors( p0, p1, sx );
 
-  // Подъём стопы
+  // foot raising
   //res.z += p.step_height * parabola01( s );
   res.z += p.step_height * skewedBump01( t, p.swing_peak_pos );
 
   return res;
 }
 
-// -------------------------------------------------------------------------------------------------- перевал корпуса, смещение центра тяжести влево-вправо
-double GaitGenerator::swaySwingWeight( double lp )
+// -------------------------------------------------------------------------------------------------- Shifting the center of body to the left and right
+Real GaitGenerator::swaySwingWeight( Real lp )
 {
-  // 0 в начале/конце swing, ~1 в середине, с плато — чтобы корпус держался над опорой почти весь swing, а не «клевал» на стыках.
+  // 0 at the beginning/end of the swing,
+  // ~1 in the middle, with a plateau - so that the body stays above the support for almost the entire swing, and does not “peck” at the joints.
   to01range( lp );
 
-  const double RAMP     = 0.20;
-  const double INV_RAMP = 1.0 - RAMP;
+  const Real RAMP     = 0.2;
+  const Real INV_RAMP = REAL_ONE - RAMP;
 
   if ( lp <     RAMP ) return       smooth01(  lp             / RAMP );
-  if ( lp > INV_RAMP ) return 1.0 - smooth01( (lp - INV_RAMP) / RAMP );
+  if ( lp > INV_RAMP ) return REAL_ONE - smooth01( (lp - INV_RAMP) / RAMP );
 
-  return 1.0;
+  return REAL_ONE;
 }
 
-#if 1
 Vector3 GaitGenerator::getBodyShift( double global_time, GaitCommand const& cmd ) const
 {
   GaitParams geom = getCurrentGeomParams( global_time );
 
-  // Общая base-фаза цикла (как в calcPhase: то же деление на period).
-  double base_phase = fractionalPart( global_time / params.period );
+  // Common base phase of the cycle (as in calcPhase: the same division by period).
+  Real base_phase = fractionalPart( global_time / params.period );
 
-  struct Key { double phase; Vector3 shift; };
+  struct Key
+  {
+    Real phase;
+    Vector3 shift;
+  };
   Key keys[4];
 
   for ( int i = 0; i < 4; ++i )
   {
     DogLegId leg = static_cast<DogLegId>( i );
 
-    double offset = getPhaseOffset( params.gait_type, leg );
+    Real offset = getPhaseOffset( params.gait_type, leg );
 
-    // Центр swing-окна этой ноги в base-фазе.
-    // Окно в base-фазе: [duty - offset, 1 - offset], центр = (1+duty)/2 - offset.
-    double center = fractionalPart( ( 1.0 + params.duty_factor ) * 0.5 - offset );
+    // The center of this leg's swing window in the base phase.
+    // Window in the base phase: [duty - offset, 1 - offset], center = (1 + duty) / 2 - offset.
+    Real center = fractionalPart((REAL_ONE + params.duty_factor) * REAL_HALF - offset);
 
-    double side_x = 0.0;// (leg == DogLegId::FrontLeft || leg == DogLegId::FrontRight) ? +1.0 : -1.0;
-    double side_y = 0.0;// (leg == DogLegId::FrontRight || leg == DogLegId::RearRight) ? +1.0 : -1.0;
+    Real side_x = REAL_ZERO;// (leg == DogLegId::FrontLeft || leg == DogLegId::FrontRight) ? +1.0 : -1.0;
+    Real side_y = REAL_ZERO;// (leg == DogLegId::FrontRight || leg == DogLegId::RearRight) ? +1.0 : -1.0;
 
     switch ( leg )
     {
     case DogLegId::FrontLeft:
-      side_x = +1.0;
-      side_y = -1.0;
+      side_x = +REAL_ONE;
+      side_y = -REAL_ONE;
       break;
     case DogLegId::FrontRight:
-      side_x = +1.0;
-      side_y = +1.0;
+      side_x = +REAL_ONE;
+      side_y = +REAL_ONE;
       break;
     case DogLegId::RearRight:
-      side_x = -1.0;
-      side_y = +1.0;
+      side_x = -REAL_ONE;
+      side_y = +REAL_ONE;
       break;
     case DogLegId::RearLeft:
-      side_x = -1.0;
-      side_y = -1.0;
+      side_x = -REAL_ONE;
+      side_y = -REAL_ONE;
       break;
     }
 
-    // Полное целевое смещение корпуса, когда ИМЕННО эта нога в воздухе.
+    // Full target body shift when EXACTLY this leg is in the air.
     keys[i].phase = center;
     keys[i].shift = Vector3(
       -geom.longitudinal_sway_amp * side_x,
       -geom.lateral_sway_amp      * side_y,
-      0.0
+      REAL_ZERO
     );
   }
 
-  // Сортировка 4 ключей по фазе (n=4, можно наивно).
+  // Sorting 4 keys by phase (n=4, can be done naively).
   for ( int a = 0; a < 4; ++a )
     for ( int b = a + 1; b < 4; ++b )
       if ( keys[b].phase < keys[a].phase )
@@ -691,112 +629,48 @@ Vector3 GaitGenerator::getBodyShift( double global_time, GaitCommand const& cmd 
         keys[b] = tmp;
       }
 
-  // Сегмент [keys[i0], keys[i0+1]] (по кругу), содержащий base_phase.
-  int i0 = 3; // по умолчанию — «обёрточный» сегмент между последним и первым
+  // Segment [keys[i0], keys[i0+1]] (in a circle) containing base_phase.
+  int i0 = 3; // by default - a "wrapper" segment between the last and the first
   for ( int i = 0; i < 4; ++i )
     if ( base_phase >= keys[i].phase )
       i0 = i;
 
   int i1 = ( i0 + 1 ) % 4;
 
-  double seg = fractionalPart( keys[i1].phase - keys[i0].phase ); // длина сегмента, > 0
-  double rel = fractionalPart( base_phase - keys[i0].phase );
+  Real seg = fractionalPart( keys[i1].phase - keys[i0].phase ); // segment length, > 0
+  Real rel = fractionalPart( base_phase - keys[i0].phase );
 
-  double t = ( seg > EPSILON ) ? rel / seg : 0.0;
-  applyMax( t, 1.0 );
+  Real t = ( seg > EPSILON ) ? rel / seg : REAL_ZERO;
+  applyMax( t, REAL_ONE );
   //t = smooth01( t );
 
   return Vector3::lerpVectors( keys[i0].shift, keys[i1].shift, t );
 }
-#else
-Vector3 GaitGenerator::getBodyShift( double global_time, GaitCommand const& cmd ) const
-{
-  GaitParams geom = getCurrentGeomParams( global_time );
 
-  double acc_x = 0.0; // взвешенная «сторона» поднятых ног: перёд/зад
-  double acc_y = 0.0; // лево/право
-
-  for ( int i = 0; i < 4; ++i )
-  {
-    DogLegId leg = static_cast<DogLegId>( i );
-
-    double addon = getCurrentPhaseAddon( leg, global_time );
-    double phase = calcPhase( params, leg, global_time, addon );
-    GaitPhaseInfo info = decodePhase( params, phase );
-
-    if ( !info.is_swing )
-      continue;
-
-    double w = swaySwingWeight( info.local_phase );
-
-    double side_x = ( leg == DogLegId::FrontLeft || leg == DogLegId::FrontRight ) ? +1.0 : -1.0;
-    double side_y = ( leg == DogLegId::FrontLeft || leg == DogLegId::RearLeft   ) ? +1.0 : -1.0;
-
-    acc_x += side_x * w;
-    acc_y += side_y * w;
-  }
-
-  // Корпус смещается в сторону, ПРОТИВОПОЛОЖНУЮ поднятой ноге,
-  // то есть к центроиду опорного треугольника.
-  Vector3 shift;
-  shift.x = -geom.longitudinal_sway_amp * acc_x;
-  shift.y =  geom.lateral_sway_amp      * acc_y;
-  shift.z = 0.0;
-
-  return shift;
-}
-#endif
 
 // --------------------------------------------------------------------------------------------------
-Vector3 GaitGenerator::getFootTarget(
-  DogLegId leg_id,
-  double global_time,
-  GaitCommand const& cmd
-) const
+Vector3 GaitGenerator::getFootTarget( DogLegId leg_id, double global_time, GaitCommand const& cmd ) const
 {
   GaitParams geom_params = getCurrentGeomParams( global_time );
+  Real phase_addon = getCurrentPhaseAddon( leg_id, global_time );
+  Real phase = calcPhase( params, leg_id, global_time, phase_addon );
 
-  double phase_addon = getCurrentPhaseAddon( leg_id, global_time );
+  GaitPhaseInfo phase_info = decodePhase( params, phase );
 
-  double phase = calcPhase(
-    params,
-    leg_id,
-    global_time,
-    phase_addon
-  );
-
-  GaitPhaseInfo phase_info = decodePhase(
-    params,
-    phase
-  );
-
-  Vector3 raw_target = evalFootTargetByPhaseInfo(
-    geom_params,
-    leg_id,
-    phase_info,
-    cmd
-  );
-
+  Vector3 raw_target = evalFootTargetByPhaseInfo( geom_params, leg_id, phase_info, cmd );
   Vector3 result = applyStanceHold( leg_id, phase_info, raw_target, cmd );
 
-  // Перевал корпуса — один и тот же сдвиг для всех ног.
-  // Опорные стопы стоят на земле, поэтому сдвиг цели в body-frame физически двигает сам корпус в нужную сторону.
+  // The body shift is the same for all legs.
+  // The supporting feet are on the ground, so shifting the target in the body frame physically moves the body itself in the desired direction.
   Vector3 body_shift = getBodyShift( global_time, cmd );
   result.x -= body_shift.x;
   result.y -= body_shift.y;
-
   return result;
 }
 
-Vector3 GaitGenerator::applyStanceHold(
-  DogLegId leg_id,
-  GaitPhaseInfo const& phase_info,
-  Vector3 const& raw_target,
-  GaitCommand const& cmd
-) const
+Vector3 GaitGenerator::applyStanceHold( DogLegId leg_id, GaitPhaseInfo const& phase_info, Vector3 const& raw_target, GaitCommand const& cmd ) const
 {
   int index = static_cast<int>( leg_id );
-
   if ( !stance_hold_active[ index ] )
     return raw_target;
 
@@ -818,8 +692,7 @@ Vector3 GaitGenerator::applyStanceHold(
   {
     if ( raw_target.x > hold_target.x )
       return hold_target;
-  }
-  else
+  } else
   {
     if ( raw_target.x < hold_target.x )
       return hold_target;
@@ -831,66 +704,25 @@ Vector3 GaitGenerator::applyStanceHold(
   return raw_target;
 }
 
-Vector3 GaitGenerator::evalFootTargetByPhaseInfo(
-  GaitParams const& geom_params,
-  DogLegId leg_id,
-  GaitPhaseInfo const& phase_info,
-  GaitCommand const& cmd
-)
+Vector3 GaitGenerator::evalFootTargetByPhaseInfo( GaitParams const& p,  DogLegId leg_id, GaitPhaseInfo const& phase_info, GaitCommand const& cmd )
 {
   if ( phase_info.is_swing )
-  {
-    return evalSwing(
-      geom_params,
-      leg_id,
-      phase_info.local_phase,
-      cmd
-    );
-  }
+    return evalSwing( p, leg_id, phase_info.local_phase, cmd );
 
-  return evalStance(
-    geom_params,
-    leg_id,
-    phase_info.local_phase,
-    cmd
-  );
+  return evalStance( p, leg_id, phase_info.local_phase, cmd );
 }
 
-Vector3 GaitGenerator::evalFootTarget(
-  GaitParams const& p,
-  DogLegId leg_id,
-  double global_time,
-  double phase_addon,
-  GaitCommand const& cmd
-)
+Vector3 GaitGenerator::evalFootTarget( GaitParams const& p, DogLegId leg_id, double global_time, Real phase_addon, GaitCommand const& cmd )
 {
-  double phase = calcPhase(
-    p,
-    leg_id,
-    global_time,
-    phase_addon
-  );
+  Real phase = calcPhase( p, leg_id, global_time, phase_addon );
 
   if ( phase < p.duty_factor )
   {
-    double local_phase = phase / p.duty_factor;
-
-    return evalStance(
-      p,
-      leg_id,
-      local_phase,
-      cmd
-    );
-  } else
-  {
-    double local_phase = ( phase - p.duty_factor ) / ( 1.0 - p.duty_factor );
-
-    return evalSwing(
-      p,
-      leg_id,
-      local_phase,
-      cmd
-    );
+    Real local_phase = phase / p.duty_factor;
+    return evalStance( p, leg_id, local_phase, cmd );
   }
+
+  Real local_phase = (phase - p.duty_factor) / (REAL_ONE - p.duty_factor);
+  return evalSwing( p, leg_id, local_phase, cmd );
 }
 
