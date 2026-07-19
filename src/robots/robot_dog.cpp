@@ -5,8 +5,10 @@
 extern SimClock g_sim;
 
 
-RobotDog::RobotDog( phys::PhysicsWorld* phys_world )
+RobotDog::RobotDog( phys::PhysicsWorld* phys_world, RobotDogConfig const& config )
   : phys::ArticulatedBody( phys_world )
+
+  , config ( config )
 
   , gait   ( DogGaitType::WALK1 )
 
@@ -15,10 +17,10 @@ RobotDog::RobotDog( phys::PhysicsWorld* phys_world )
 
   , body ( createRigidBody( 0x555555 ) )
 
-  , leg_fl ( this, body, Vector3(  250, -170, 400 ), true )
-  , leg_fr ( this, body, Vector3(  250,  170, 400 ), true )
-  , leg_rl ( this, body, Vector3( -250, -170, 400 ) )
-  , leg_rr ( this, body, Vector3( -250,  170, 400 ) )
+  , leg_fl ( this, body, this->config, this->config.leg_origin_fl_mm, true , this->config.front_knee )
+  , leg_fr ( this, body, this->config, this->config.leg_origin_fr_mm, true , this->config.front_knee )
+  , leg_rl ( this, body, this->config, this->config.leg_origin_rl_mm, false, this->config.rear_knee  )
+  , leg_rr ( this, body, this->config, this->config.leg_origin_rr_mm, false, this->config.rear_knee  )
 
   , simple_jump_controller ( leg_fl )
 {
@@ -46,8 +48,6 @@ RobotDog::RobotDog( phys::PhysicsWorld* phys_world )
   leg_rr.createAllJoints_and_finishInitializing( body );
 
   finishInitializing();
-
-  //body.addAngularSpeed( Vector3( 1.0f, 0.0f, 0.0f ) );
 }
 
 RobotDog::~RobotDog()
@@ -64,6 +64,12 @@ void RobotDog::setGaitType( DogGaitType type )
 {
   double time = myGlobalTime();
   gait.setGaitTypeSmooth( type, time );
+}
+
+void RobotDog::setGaitParams( GaitParams const& params )
+{
+  double time = myGlobalTime();
+  gait.setParamsSmooth( params, time );
 }
 
 void RobotDog::updateController( Real dt )
@@ -107,8 +113,6 @@ void RobotDog::updateController( Real dt )
 
 void RobotDog::initSimpleJump()
 {
-  //logg( "RobotDog::initSimpleJump()" );
-
   SimpleJumpParams jump;
   jump.stand_pos = Vector3( 0.0f, 0.0f, -0.3f );
 

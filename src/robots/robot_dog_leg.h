@@ -3,6 +3,7 @@
 #include <zygo/physics/body/articulated_body.h>
 #include "motor_joint_controller.h"
 #include "leg_kinematics.h"
+#include "robot_dog_config.h"
 #include <vector>
 
 using namespace zygo;
@@ -38,6 +39,11 @@ private:
   Vector3 leg_origin_world_mm;
   bool inverted_x;
 
+  // per-leg copies of the actuator configs (the leg stays self-contained)
+  MotorConfig motor0_config; // abduction
+  MotorConfig motor1_config; // hip
+  MotorConfig motor2_config; // knee
+
   MotorJointController* motor0; // abduction
   MotorJointController* motor1; // hip
   MotorJointController* motor2; // knee
@@ -47,7 +53,6 @@ private:
   phys::JointLimits lim2;
 
   // Rigid objects. Not owning, just pointers
-  //phys::RigidBody * obj0 = nullptr;
   phys::RigidBody * obj1 = nullptr;
   phys::RigidBody * obj2 = nullptr;
   phys::RigidBody * obj3 = nullptr;
@@ -63,8 +68,10 @@ public:
   RobotDog_Leg(
   	  phys::ArticulatedBody * co
   	, phys::RigidBody& dog_body
+  	, RobotDogConfig const& config
   	, Vector3 const& leg_origin_world_mm
-  	, bool inverted_x = false
+  	, bool inverted_x
+  	, KneeBend knee_bend
   	);
 
   void createAllObjects();
@@ -80,6 +87,8 @@ public:
 
   Vector3 const& legOriginWorldMm() const { return leg_origin_world_mm; }
 
+  LegKinematics const& kinematics() const { return leg_kinematics; }
+
   bool moveFootTo( Vector3 const& target_local_pos_m ); // returns false, if can NOT move
 
   //
@@ -90,6 +99,8 @@ public:
   virtual void draw() const;
 
 private:
+  static LegKinematicsConfig makeKinematicsConfig( RobotDogConfig const& config, KneeBend knee_bend );
+
   void initGoalPoints();
   void moveToNextGoalPoint( int next_goal_point_idx );
 };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "robot_dog_config.h"
 #include "robot_dog_leg.h"
 #include "gait_generator.h"
 #include "simple_jump.h"
@@ -19,6 +20,8 @@ enum class RobotMovingMode
 class RobotDog : public phys::ArticulatedBody
 {
 private:
+  RobotDogConfig config; // must stay before the legs: they are initialized from it
+
   GaitGenerator gait;
 
   RobotMovingMode moving_mode;
@@ -33,10 +36,16 @@ private:
   SimpleJumpController simple_jump_controller;
 
 public:
-  RobotDog( phys::PhysicsWorld* phys_world );
+  RobotDog( phys::PhysicsWorld* phys_world, RobotDogConfig const& config );
   ~RobotDog();
 
+  RobotDogConfig const& cfg() const { return config; }
+
+  GaitGenerator      & gaitGenerator()       { return gait; }
+  GaitGenerator const& gaitGenerator() const { return gait; }
+
   void setGaitType( DogGaitType type );
+  void setGaitParams( GaitParams const& params ); // smooth transition to arbitrary params
 
   void updateController( Real dt );
 

@@ -71,10 +71,10 @@
     <ClInclude Include="src\robots\robot_dog_leg.h">
       <Filter>robots</Filter>
     </ClInclude>
-    <ClInclude Include="src\robots\motors_consts.h">
+    <ClInclude Include="src\robots\simple_jump.h">
       <Filter>robots</Filter>
     </ClInclude>
-    <ClInclude Include="src\robots\simple_jump.h">
+    <ClInclude Include="src\robots\robot_dog_config.h">
       <Filter>robots</Filter>
     </ClInclude>
   </ItemGroup>

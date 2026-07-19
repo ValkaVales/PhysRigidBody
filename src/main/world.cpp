@@ -29,7 +29,8 @@ World::World( double common_dt )
   //: terrain ( -2.0, -2.0, 0.10, 41, 41, 0.0 )
   , phys_world ( &terrain )
 
-  , robot1( &phys_world )
+  , robot_dog_config()
+  , robot1( &phys_world, robot_dog_config )
 
   , params_energy_diagram          ( "Kinetic Energy"  , 1, Vector2(   10, 800 ), Vector2( 700, 200 ), 20.0, common_dt )
   , params_linear_momentum_diagram ( "Linear momentum" , 4, Vector2( 1200, 800 ), Vector2( 700, 200 ), 20.0, common_dt, true )
@@ -57,7 +58,6 @@ World::World( double common_dt )
   );
 */
 
-  //phys_world.settings.gravity.enabled = true;
   phys_world.setGravity( Vector3( 0, 0, -9.81 ) );
 
   linear_momentum_diagram .setCurveNames( { "x", "y", "z", "len" } );

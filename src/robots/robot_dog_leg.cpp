@@ -1,28 +1,34 @@
 #include "robot_dog_leg.h"
-#include "motors_consts.h"
 #include <zygo/physics/world/physics_world.h>
 #include <zygogl/zygogl.h>
 
-static const Vector3 HIP_OFFSET_MM   = Vector3( 0, 0, -60 );
-static const Real    THIGN_LEN_MM    = 159.0f;
-static const Real    SHIN_LEN_MM     = 151.0f;
 
+LegKinematicsConfig RobotDog_Leg::makeKinematicsConfig( RobotDogConfig const& config, KneeBend knee_bend )
+{
+  LegKinematicsConfig c = config.leg_kinematics;
+  c.preferred_knee = knee_bend;
+  return c;
+}
 
-RobotDog_Leg::RobotDog_Leg( phys::ArticulatedBody * co, phys::RigidBody& dog_body, Vector3 const& leg_origin_world_mm, bool inverted_x )
+RobotDog_Leg::RobotDog_Leg( phys::ArticulatedBody * co, phys::RigidBody& dog_body, RobotDogConfig const& config, Vector3 const& leg_origin_world_mm, bool inverted_x, KneeBend knee_bend )
   : co                  ( co )
   , dog_body            ( dog_body )
   , leg_origin_world_mm ( leg_origin_world_mm )
   , inverted_x          ( inverted_x )
 
+  , motor0_config ( config.abduction )
+  , motor1_config ( config.hip )
+  , motor2_config ( config.knee )
+
   , motor0 ( nullptr )
   , motor1 ( nullptr )
   , motor2 ( nullptr )
 
-  , lim0 ( MIN_POS0, MAX_POS0 )
-  , lim1 ( MIN_POS1, MAX_POS1 )
-  , lim2 ( MIN_POS2, MAX_POS2 )
+  , lim0 ( config.abduction.min_angle_deg, config.abduction.max_angle_deg )
+  , lim1 ( config.hip      .min_angle_deg, config.hip      .max_angle_deg )
+  , lim2 ( config.knee     .min_angle_deg, config.knee     .max_angle_deg )
 
-  , leg_kinematics( HIP_OFFSET_MM, THIGN_LEN_MM, SHIN_LEN_MM, lim0, lim1, lim2 )
+  , leg_kinematics( makeKinematicsConfig( config, knee_bend ), lim0, lim1, lim2 )
 
   , prev_goal_point_idx ( -1 )
   , was_moved_to_first_goal_point ( false )
@@ -33,14 +39,12 @@ void RobotDog_Leg::createAllObjects()
 {
   Vector3 const& p0 = leg_origin_world_mm;
 
-  //obj0 = &co->createRigidObject( 0x007f00 );
   obj1 = &co->createRigidBody( 0x0000ff );
   obj2 = &co->createRigidBody( 0x00ffff );
   obj3 = &co->createRigidBody( 0xffff00 );
 
   // obj1
   obj1->addBoxByDiagonal( 50, p0 + Vector3( -40, -50, -11 ), p0 + Vector3( 40,  50,  -20 ) );
-//obj1->addBoxByDiagonal( 50, p0 + Vector3( -40, -50, -20 ), p0 + Vector3( 40, -48, -100 ) );
 
   obj1->addBoxByDiagonal( 50, p0 + Vector3( -40, -19, -20 ), p0 + Vector3( 40, -22, -100 ) );
   obj1->addBoxByDiagonal( 50, p0 + Vector3( -40,  19, -20 ), p0 + Vector3( 40,  22, -100 ) );
@@ -65,12 +69,6 @@ void RobotDog_Leg::createAllObjects()
   obj3->addCapsuleBySegment( 40, p2, p3, 32 );
   obj3->addCapsuleBySegment( 40, p3, p4, 20 );
   obj3->addSphere( 40, p4, 28 );
-
-  //
-  //obj0->rebuildPhysicalParameters();
-  //obj1->rebuildPhysicalParameters();
-  //obj2->rebuildPhysicalParameters();
-  //obj3->rebuildPhysicalParameters();
 }
 
 void RobotDog_Leg::createAllJoints_and_finishInitializing( phys::RigidBody& body )
@@ -93,17 +91,9 @@ void RobotDog_Leg::createAllJoints_and_finishInitializing( phys::RigidBody& body
   joint1.enableAngleLimit( lim1 );
   joint2.enableAngleLimit( lim2 );
 
-  //joint2.setMotorTorque( 0.001 );
-
-  motor0 = new MotorJointController( joint0, lim0, MOTOR0_MAX_VELOCITY_DEG_S, MOTOR0_MAX_OUTPUT_TORQUE_NM ); // abduction
-  motor1 = new MotorJointController( joint1, lim1, MOTOR1_MAX_VELOCITY_DEG_S, MOTOR1_MAX_OUTPUT_TORQUE_NM ); // hip
-  motor2 = new MotorJointController( joint2, lim2, MOTOR2_MAX_VELOCITY_DEG_S, MOTOR2_MAX_OUTPUT_TORQUE_NM ); // knee
-
-  //motor0.setDestPosDeg( 0.0 );
-  //motor1.setDestPosDeg( MIN_POS1 );
-  //motor2.setDestPosDeg( 0 );
-
-  //start_point = leg_kinematics.forward( phys::JointAngles( 0, 0, 0 ) );
+  motor0 = new MotorJointController( joint0, lim0, motor0_config.max_velocity_deg_s, motor0_config.max_torque_nm ); // abduction
+  motor1 = new MotorJointController( joint1, lim1, motor1_config.max_velocity_deg_s, motor1_config.max_torque_nm ); // hip
+  motor2 = new MotorJointController( joint2, lim2, motor2_config.max_velocity_deg_s, motor2_config.max_torque_nm ); // knee
 
   initGoalPoints();
 }
@@ -118,22 +108,9 @@ void RobotDog_Leg::update( Real dt )
 
 void RobotDog_Leg::draw() const
 {
-  //return;
-
   Vector3 p0 = (leg_origin_world_mm / MILLIMETERS_IN_METER) + leg_kinematics.hipOffset();
-  //Vector3 p0 = leg_kinematics.hipOffset();
   Vector3 p0_world = dog_body.localPointToWorld( p0 );
-/*
-  Real q0 = motor0->curPosRad();
   
-  Real sin0 = std::sin( q0 );
-  Real cos0 = std::cos( q0 );
-
-  Vector3 p1;
-  p1.x = p0.x;
-  p1.y = cos0 * p0.y - sin0 * p0.z;
-  p1.z = sin0 * p0.y + cos0 * p0.z;
-*/
   for ( GoalPoint const& gp : goal_points )
   {
     Vector3 const& p = dog_body.localPointToWorld( p0 + gp.pos_local_m );

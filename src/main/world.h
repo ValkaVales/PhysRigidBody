@@ -42,7 +42,7 @@ private:
   //phys::HeightField terrain;
   phys::PhysicsWorld phys_world;
 
-  //Robot1 robot1;
+  RobotDogConfig robot_dog_config;
   RobotDog robot1;
 
   MinMaxCur minmax_kinetic_energy;
