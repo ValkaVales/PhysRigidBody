@@ -39,6 +39,8 @@ public:
   RobotDog( phys::PhysicsWorld* phys_world, RobotDogConfig const& config );
   ~RobotDog();
 
+  void init();
+
   RobotDogConfig const& cfg() const { return config; }
 
   GaitGenerator      & gaitGenerator()       { return gait; }

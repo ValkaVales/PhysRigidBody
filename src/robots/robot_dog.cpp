@@ -12,8 +12,9 @@ RobotDog::RobotDog( phys::PhysicsWorld* phys_world, RobotDogConfig const& config
 
   , gait   ( DogGaitType::WALK1 )
 
-  , moving_mode ( RobotMovingMode::PHASE_BASED_PARAMETRIC )
+  //, moving_mode ( RobotMovingMode::PHASE_BASED_PARAMETRIC )
   //, moving_mode ( RobotMovingMode::GOAL_POINTS )
+  , moving_mode ( RobotMovingMode::SIMPLE_JUMPING )
 
   , body ( createRigidBody( 0x555555 ) )
 
@@ -52,6 +53,23 @@ RobotDog::RobotDog( phys::PhysicsWorld* phys_world, RobotDogConfig const& config
 
 RobotDog::~RobotDog()
 {
+}
+
+void RobotDog::init()
+{
+  //logg( "RobotD1og::init()" );
+  //leg_fl.init();
+
+  if ( moving_mode == RobotMovingMode::SIMPLE_JUMPING )
+    initSimpleJump();
+
+  //HAL_Delay( 3000 );
+  //while ( true ) {}
+
+  //leg_fl.detectJointLimits(); // calibration
+  //leg_fl.calibrateJointLimits();
+
+  //HAL_Delay( 3000 );
 }
 
 double RobotDog::myGlobalTime()

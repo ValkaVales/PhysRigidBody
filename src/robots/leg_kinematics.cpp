@@ -82,7 +82,6 @@ phys::JointAngles LegKinematics::modelFromMotor( phys::JointAngles const& motor_
   return motorFromModel( motor_q );
 }
 
-
 // ------------------------------------------------------------------------------------------------- forward
 
 Vector3 LegKinematics::modelForward( phys::JointAngles const& q ) const

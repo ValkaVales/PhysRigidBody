@@ -121,6 +121,7 @@ private:
 
   Real getCurrentPhaseAddon( DogLegId leg_id, double global_time ) const;
 
+  //
   static Vector3 getNeutralFootPos( GaitParams const& p, DogLegId leg_id );
 
   static Vector3 evalStance( GaitParams const& p, DogLegId leg_id, Real local_phase, GaitCommand const& cmd );

@@ -131,8 +131,7 @@ public:
   Real    thighLenMm () const { return thigh_len  * MILLIMETERS_IN_METER; }
   Real    shinLenMm  () const { return shin_len   * MILLIMETERS_IN_METER; }
 
-  // forward() and inverse() are exact inverses of each other:
-  // both go through the same model<->motor sign conversion.
+  // forward() and inverse() are exact inverses of each other: both go through the same model<->motor sign conversion.
   Vector3 forward( phys::JointAngles const& motor_q ) const;
 
   bool inverse(

@@ -58,6 +58,8 @@ World::World( double common_dt )
   );
 */
 
+  robot1.init();
+
   phys_world.setGravity( Vector3( 0, 0, -9.81 ) );
 
   linear_momentum_diagram .setCurveNames( { "x", "y", "z", "len" } );
