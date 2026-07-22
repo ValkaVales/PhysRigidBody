@@ -4,7 +4,6 @@
 #include "robot_dog_leg.h"
 #include "gait_generator.h"
 #include "simple_jump.h"
-#include <zygo/physics/i_physics_drawer.h>
 
 using namespace zygo;
 
@@ -17,7 +16,22 @@ enum class RobotMovingMode
 };
 
 
-class RobotDog : public phys::ArticulatedBody
+// Per-leg actuator wiring. LegActuators::Setup is platform-specific:
+// ready-made sim motor controllers on PC, CAN bus / node ids / angle addons on stm32.
+struct RobotDogSetup
+{
+  LegActuators::Setup leg_fl; // front-left
+  LegActuators::Setup leg_fr; // front-right
+  LegActuators::Setup leg_rl; // rear-left
+  LegActuators::Setup leg_rr; // rear-right
+};
+
+
+// Pure controller: gaits, IK, jumps. Knows NOTHING about the physics world
+// or the CAN bus - all of that is hidden behind LegActuators.
+// On PC it is owned by RobotDogSim (which also builds the simulated plant),
+// on stm32 it is created directly (see robot_dog_wiring_example.cpp).
+class RobotDog
 {
 private:
   RobotDogConfig config; // must stay before the legs: they are initialized from it
@@ -25,8 +39,6 @@ private:
   GaitGenerator gait;
 
   RobotMovingMode moving_mode;
-
-  phys::RigidBody& body;
 
   RobotDog_Leg leg_fl; // front-left
   RobotDog_Leg leg_fr; // front-right
@@ -36,7 +48,7 @@ private:
   SimpleJumpController simple_jump_controller;
 
 public:
-  RobotDog( phys::PhysicsWorld* phys_world, RobotDogConfig const& config );
+  RobotDog( RobotDogSetup const& setup, RobotDogConfig const& config, RobotMovingMode moving_mode );
   ~RobotDog();
 
   void init();
@@ -46,17 +58,24 @@ public:
   GaitGenerator      & gaitGenerator()       { return gait; }
   GaitGenerator const& gaitGenerator() const { return gait; }
 
+  RobotDog_Leg      & legFL()       { return leg_fl; }
+  RobotDog_Leg      & legFR()       { return leg_fr; }
+  RobotDog_Leg      & legRL()       { return leg_rl; }
+  RobotDog_Leg      & legRR()       { return leg_rr; }
+
+  RobotDog_Leg const& legFL() const { return leg_fl; }
+  RobotDog_Leg const& legFR() const { return leg_fr; }
+  RobotDog_Leg const& legRL() const { return leg_rl; }
+  RobotDog_Leg const& legRR() const { return leg_rr; }
+
   void setGaitType( DogGaitType type );
   void setGaitParams( GaitParams const& params ); // smooth transition to arbitrary params
 
+  // dt is used only by the simulated motors; on stm32 you may pass 0.
   void updateController( Real dt );
-
-  // overrided
-  virtual void draw( phys::IPhysicsDrawer const& drawer, Real joints_axis_length ) const;
 
 private:
   void initSimpleJump();
 
   static double myGlobalTime(); // in seconds
 };
-

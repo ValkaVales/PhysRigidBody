@@ -1,7 +1,6 @@
 #pragma once
 
-#include <zygo/physics/body/articulated_body.h>
-#include "motor_joint_controller.h"
+#include "dog_platform.h"
 #include "leg_kinematics.h"
 #include "robot_dog_config.h"
 #include <vector>
@@ -11,7 +10,7 @@ using namespace zygo;
 
 class RobotDog_Leg
 {
-private:
+public:
   struct GoalPoint
   {
     Vector3 pos_local_m;
@@ -33,29 +32,15 @@ private:
   };
 
 private:
-  phys::ArticulatedBody* co;
-  phys::RigidBody& dog_body;
-
   Vector3 leg_origin_world_mm;
   bool inverted_x;
 
-  // per-leg copies of the actuator configs (the leg stays self-contained)
-  MotorConfig motor0_config; // abduction
-  MotorConfig motor1_config; // hip
-  MotorConfig motor2_config; // knee
+  // Platform actuator backend: simulated joint motors on PC, GIM6010 over CAN on stm32.
+  LegActuators actuators;
 
-  MotorJointController* motor0; // abduction
-  MotorJointController* motor1; // hip
-  MotorJointController* motor2; // knee
-
-  phys::JointLimits lim0; // for motor0
-  phys::JointLimits lim1;
-  phys::JointLimits lim2;
-
-  // Rigid objects. Not owning, just pointers
-  phys::RigidBody * obj1 = nullptr;
-  phys::RigidBody * obj2 = nullptr;
-  phys::RigidBody * obj3 = nullptr;
+  phys::JointLimits lim0; // abduction
+  phys::JointLimits lim1; // hip
+  phys::JointLimits lim2; // knee
 
   //
   LegKinematics leg_kinematics;
@@ -66,37 +51,42 @@ private:
 
 public:
   RobotDog_Leg(
-  	  phys::ArticulatedBody * co
-  	, phys::RigidBody& dog_body
-  	, RobotDogConfig const& config
-  	, Vector3 const& leg_origin_world_mm
-  	, bool inverted_x
-  	, KneeBend knee_bend
-  	);
+      LegActuators::Setup const& actuators_setup
+    , RobotDogConfig const& config
+    , Vector3 const& leg_origin_world_mm
+    , bool inverted_x
+    , KneeBend knee_bend
+    );
 
-  void createAllObjects();
-  void createAllJoints_and_finishInitializing( phys::RigidBody& body );
+  void init();
 
-  MotorJointController& abduction () { return *motor0; }
-  MotorJointController& hip       () { return *motor1; }
-  MotorJointController& knee      () { return *motor2; }
+  LegActuators      & motors()       { return actuators; }
+  LegActuators const& motors() const { return actuators; }
 
-  MotorJointController const& abduction () const { return *motor0; }
-  MotorJointController const& hip       () const { return *motor1; }
-  MotorJointController const& knee      () const { return *motor2; }
+  LegActuators::Motor& abduction () { return actuators.abduction(); }
+  LegActuators::Motor& hip       () { return actuators.hip(); }
+  LegActuators::Motor& knee      () { return actuators.knee(); }
 
   Vector3 const& legOriginWorldMm() const { return leg_origin_world_mm; }
 
   LegKinematics const& kinematics() const { return leg_kinematics; }
 
+  std::vector<GoalPoint> const& goalPoints() const { return goal_points; }
+
   bool moveFootTo( Vector3 const& target_local_pos_m ); // returns false, if can NOT move
+  bool waitForAllMotorsTargetAngle();
+
+  // Gently moves each joint to both mechanical stops, measures the achievable range in the CURRENT reference frame (zero remains unchanged),
+  // indents by margin_deg and stores the result in lim0/lim1/lim2 and in the kinematics.
+  // Returns false if at least one joint is not calibrated (in this case, the limits remain unchanged).
+  // Requires a closed loop and a valid zero (after init()).
+  // Start with the FREE leg.
+  // Implemented ONLY in the stm32 build (robot_dog_leg_calibration.cpp); do not call it on PC.
+  bool calibrateJointLimits( Real margin_deg = 3.0f );
 
   //
   void update( Real dt );
   void processGoalPoints();
-
-  // overrided
-  virtual void draw() const;
 
 private:
   static LegKinematicsConfig makeKinematicsConfig( RobotDogConfig const& config, KneeBend knee_bend );
@@ -104,4 +94,3 @@ private:
   void initGoalPoints();
   void moveToNextGoalPoint( int next_goal_point_idx );
 };
-

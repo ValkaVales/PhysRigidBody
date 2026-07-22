@@ -3,21 +3,21 @@
 
 bool RobotDog_Leg::moveFootTo( Vector3 const& target_local_pos_m ) // returns false, if can NOT move
 {
+  // Current pose seeds the preferred IK branch.
   phys::JointAngles preferred_q;
-  preferred_q.q0 = motor0->curPosRad();
-  preferred_q.q1 = motor1->curPosRad();
-  preferred_q.q2 = motor2->curPosRad();
+  if ( !actuators.readJointAnglesRad( preferred_q ) )
+    return false; // stale encoder data; already reported by the actuators
 
   phys::JointAngles q;
   if ( !leg_kinematics.inverse( target_local_pos_m, preferred_q, q ) )
   {
-    printf( "inverse kinematics failed.  target_pos (%0.4f, %0.4f, %0.4f)\r\n", target_local_pos_m.x, target_local_pos_m.y, target_local_pos_m.z );
+    DOG_LOG_ERR( "inverse kinematics failed.  prev_goal_point_idx %d  target_pos (%5.1f, %5.1f, %5.1f)"
+        , prev_goal_point_idx
+        , target_local_pos_m.x * 1000.0f, target_local_pos_m.y * 1000.0f, target_local_pos_m.z * 1000.0f );
     return false;
   }
 
-  motor0->setDestPosRad( q.q0 );
-  motor1->setDestPosRad( q.q1 );
-  motor2->setDestPosRad( q.q2 );
+  actuators.setJointAnglesRad( q );
   return true;
 }
 
@@ -42,11 +42,13 @@ void RobotDog_Leg::moveToNextGoalPoint( int next_goal_point_idx )
     //Vector3 target = Vector3::lerpVector( p1, p2, progress );
 
     if ( moveFootTo( p2 ) )
+    {
+      //DOG_LOG( "next_goal_point_idx %d", next_goal_point_idx );
       return;
+    }
   }
 
-  printf( "RobotDog_Leg::moveToNextGoalPoint( next_goal_point_idx %d )  no reachable goal points\r\n", next_goal_point_idx );
-  throw;
+  DOG_LOG_ERR( "RobotDog_Leg::moveToNextGoalPoint( next_goal_point_idx %d )  No reachable goal points", next_goal_point_idx );
 }
 
 void RobotDog_Leg::initGoalPoints()
@@ -60,8 +62,8 @@ void RobotDog_Leg::initGoalPoints()
   goal_points.push_back( GoalPoint( 250, 0,  -60, 10, switch_to_dist ) );
   goal_points.push_back( GoalPoint( 150, 0, -120, 10, switch_to_dist ) );
 
-  goal_points.push_back( GoalPoint(   120, 0, -300, 10, switch_to_dist ) );
-  goal_points.push_back( GoalPoint(   180, 0, -290, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint( 120, 0, -300, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint( 180, 0, -290, 10, switch_to_dist ) );
 
   goal_points.push_back( GoalPoint(   0, 0, -350, 10, switch_to_dist ) );
   goal_points.push_back( GoalPoint(   0, 0, -360, 10, switch_to_dist ) );
@@ -88,9 +90,8 @@ void RobotDog_Leg::processGoalPoints()
   Vector3 const& p1 = next_gp.pos_local_m;
 
   phys::JointAngles ja;
-  ja.q0 = motor0->curPosRad();
-  ja.q1 = motor1->curPosRad();
-  ja.q2 = motor2->curPosRad();
+  if ( !actuators.readJointAnglesRad( ja ) )
+    return; // stale encoder data; try again on the next tick
 
   Vector3 current_local_m = leg_kinematics.forward( ja );
 
@@ -99,8 +100,7 @@ void RobotDog_Leg::processGoalPoints()
   if ( !was_moved_to_first_goal_point || dist_to_goal <= next_gp.switch_dist_m )
   {
     was_moved_to_first_goal_point = true;
-    //HAL_Delay( 800 );
+    dogDelayMs( 800 ); // pause between the points; a NO-OP on PC - the sim must keep stepping
     moveToNextGoalPoint( next_goal_point_idx );
   }
 }
-

@@ -1,0 +1,170 @@
+#include "robot_dog_sim.h"
+#include <zygo/physics/world/physics_world.h>
+#include <zygogl/zygogl.h>
+
+
+// ----------------------------------------------------------------- LegSimPlant
+
+LegSimPlant::LegSimPlant( phys::ArticulatedBody* ab, RobotDogConfig const& config, Vector3 const& leg_origin_world_mm, bool inverted_x )
+  : ab                  ( ab )
+  , config              ( &config )
+  , leg_origin_world_mm ( leg_origin_world_mm )
+  , inverted_x          ( inverted_x )
+{
+}
+
+LegSimPlant::~LegSimPlant()
+{
+  delete motor0;
+  delete motor1;
+  delete motor2;
+}
+
+void LegSimPlant::createBodies()
+{
+  Vector3 const& p0 = leg_origin_world_mm;
+
+  obj1 = &ab->createRigidBody( 0x0000ff );
+  obj2 = &ab->createRigidBody( 0x00ffff );
+  obj3 = &ab->createRigidBody( 0xffff00 );
+
+  // obj1
+  obj1->addBoxByDiagonal( 50, p0 + Vector3( -40, -50, -11 ), p0 + Vector3( 40,  50,  -20 ) );
+
+  obj1->addBoxByDiagonal( 50, p0 + Vector3( -40, -19, -20 ), p0 + Vector3( 40, -22, -100 ) );
+  obj1->addBoxByDiagonal( 50, p0 + Vector3( -40,  19, -20 ), p0 + Vector3( 40,  22, -100 ) );
+
+  obj1->addCylinderBySegment( 400, p0 + Vector3( 0, -50, -60 ), p0 + Vector3( 0, -22, -60 ), 80 );
+  obj1->addCylinderBySegment( 400, p0 + Vector3( 0,  50, -60 ), p0 + Vector3( 0,  22, -60 ), 80 );
+
+  if ( inverted_x )
+    obj1->addCylinderBySegment( 50, p0 + Vector3( -48, 0, 0 ), p0 + Vector3( -41, 0, 0 ), 100 );
+  else
+    obj1->addCylinderBySegment( 50, p0 + Vector3( 48, 0, 0 ), p0 + Vector3( 41, 0, 0 ), 100 );
+
+  // obj2
+  Vector3 p1 = p0 + hipOffsetMm();
+  Vector3 p2 = p1;  p2.z -= thighLenMm();
+  Vector3 p3 = p2;  p3.z -= shinLenMm() / 2;
+  Vector3 p4 = p2;  p4.z -= shinLenMm();
+
+  obj2->addCapsuleBySegment( 80, p1, p2, 44 );
+
+  // obj3
+  obj3->addCapsuleBySegment( 40, p2, p3, 32 );
+  obj3->addCapsuleBySegment( 40, p3, p4, 20 );
+  obj3->addSphere( 40, p4, 28 );
+}
+
+void LegSimPlant::createJointsAndMotors( phys::RigidBody& trunk )
+{
+  Vector3 const& p0 = leg_origin_world_mm;
+
+  Vector3 p1 = p0 + hipOffsetMm();
+  Vector3 p2 = p1;  p2.z -= thighLenMm();
+  Vector3 p3 = p2;  p3.z -= shinLenMm() / 2;
+  Vector3 p4 = p2;  p4.z -= shinLenMm();
+
+  ab->physWorld()->addContactSphere( *obj3, p4, 30 );
+
+  // joints
+  phys::HingeJoint& joint0 = ab->createJoint( &trunk, obj1, p0 + Vector3( -50, 0,    0 ), Vector3( 1.0, 0.0, 0.0 ) );
+  phys::HingeJoint& joint1 = ab->createJoint( obj1  , obj2, p1                          , Vector3( 0.0, 1.0, 0.0 ) );
+  phys::HingeJoint& joint2 = ab->createJoint( obj2  , obj3, p2                          , Vector3( 0.0, 1.0, 0.0 ) );
+
+  phys::JointLimits lim0( config->abduction.min_angle_deg, config->abduction.max_angle_deg );
+  phys::JointLimits lim1( config->hip      .min_angle_deg, config->hip      .max_angle_deg );
+  phys::JointLimits lim2( config->knee     .min_angle_deg, config->knee     .max_angle_deg );
+
+  joint0.enableAngleLimit( lim0 );
+  joint1.enableAngleLimit( lim1 );
+  joint2.enableAngleLimit( lim2 );
+
+  motor0 = new MotorJointController( joint0, lim0, config->abduction.max_velocity_deg_s, config->abduction.max_torque_nm ); // abduction
+  motor1 = new MotorJointController( joint1, lim1, config->hip      .max_velocity_deg_s, config->hip      .max_torque_nm ); // hip
+  motor2 = new MotorJointController( joint2, lim2, config->knee     .max_velocity_deg_s, config->knee     .max_torque_nm ); // knee
+}
+
+LegActuatorsSim::Setup LegSimPlant::makeActuatorsSetup() const
+{
+  LegActuatorsSim::Setup setup;
+  setup.motor0 = motor0;
+  setup.motor1 = motor1;
+  setup.motor2 = motor2;
+  return setup;
+}
+
+
+// ----------------------------------------------------------------- RobotDogSim
+
+RobotDogSim::RobotDogSim( phys::PhysicsWorld* phys_world, RobotDogConfig const& config, RobotMovingMode moving_mode )
+  : phys::ArticulatedBody( phys_world )
+
+  , config ( config )
+
+  , body ( createRigidBody( 0x555555 ) )
+
+  , plant_fl ( this, this->config, this->config.leg_origin_fl_mm, true  )
+  , plant_fr ( this, this->config, this->config.leg_origin_fr_mm, true  )
+  , plant_rl ( this, this->config, this->config.leg_origin_rl_mm, false )
+  , plant_rr ( this, this->config, this->config.leg_origin_rr_mm, false )
+{
+  Vector3 const p1 = this->config.leg_origin_fl_mm;
+  Vector3 const p2 = this->config.leg_origin_fr_mm;
+  Vector3 const p3 = this->config.leg_origin_rl_mm;
+  Vector3 const p4 = this->config.leg_origin_rr_mm;
+
+  body.addBoxByDiagonal( 3000, Vector3( -250, -110, 410 ), Vector3( 250, 110, 390 ) );
+  body.addCylinderBySegment( 500, p1 + Vector3( -127, 0, 0 ), p1 + Vector3( -50, 0, 0 ), 110 );
+  body.addCylinderBySegment( 500, p2 + Vector3( -127, 0, 0 ), p2 + Vector3( -50, 0, 0 ), 110 );
+  body.addCylinderBySegment( 500, p3 + Vector3(  127, 0, 0 ), p3 + Vector3(  50, 0, 0 ), 110 );
+  body.addCylinderBySegment( 500, p4 + Vector3(  127, 0, 0 ), p4 + Vector3(  50, 0, 0 ), 110 );
+
+  plant_fl.createBodies();
+  plant_fr.createBodies();
+  plant_rl.createBodies();
+  plant_rr.createBodies();
+
+  rebuildPhysicalParameters_afterAllBodiesCreating();
+
+  plant_fl.createJointsAndMotors( body );
+  plant_fr.createJointsAndMotors( body );
+  plant_rl.createJointsAndMotors( body );
+  plant_rr.createJointsAndMotors( body );
+
+  finishInitializing();
+
+  // The plant is ready - now the shared controller can be created on top of it.
+  RobotDogSetup setup;
+  setup.leg_fl = plant_fl.makeActuatorsSetup();
+  setup.leg_fr = plant_fr.makeActuatorsSetup();
+  setup.leg_rl = plant_rl.makeActuatorsSetup();
+  setup.leg_rr = plant_rr.makeActuatorsSetup();
+
+  dog = new RobotDog( setup, this->config, moving_mode );
+}
+
+RobotDogSim::~RobotDogSim()
+{
+  delete dog;
+}
+
+void RobotDogSim::draw( phys::IPhysicsDrawer const& drawer, Real joints_axis_length ) const
+{
+  drawLegGoalPoints( dog->legFL() );
+
+  phys::ArticulatedBody::draw( drawer, joints_axis_length );
+}
+
+void RobotDogSim::drawLegGoalPoints( RobotDog_Leg const& leg ) const
+{
+  Vector3 p0 = (leg.legOriginWorldMm() / MILLIMETERS_IN_METER) + leg.kinematics().hipOffset();
+  Vector3 p0_world = body.localPointToWorld( p0 );
+
+  for ( RobotDog_Leg::GoalPoint const& gp : leg.goalPoints() )
+  {
+    Vector3 const& p = body.localPointToWorld( p0 + gp.pos_local_m );
+    gl::drawLine3( p0_world, p, 0xffffff );
+    gl::drawSphere( p, 0.005, 0xff0000 );
+  }
+}

@@ -29,8 +29,13 @@ World::World( double common_dt )
   //: terrain ( -2.0, -2.0, 0.10, 41, 41, 0.0 )
   , phys_world ( &terrain )
 
+  , moving_mode ( RobotMovingMode::PHASE_BASED_PARAMETRIC )
+
   , robot_dog_config()
-  , robot1( &phys_world, robot_dog_config )
+  //, robot_dog_setup()
+  //, robot1( &phys_world, robot_dog_config )
+  //, robot1( robot_dog_setup, robot_dog_config, moving_mode )
+  , robot_sim( &phys_world, robot_dog_config, moving_mode )
 
   , params_energy_diagram          ( "Kinetic Energy"  , 1, Vector2(   10, 800 ), Vector2( 700, 200 ), 20.0, common_dt )
   , params_linear_momentum_diagram ( "Linear momentum" , 4, Vector2( 1200, 800 ), Vector2( 700, 200 ), 20.0, common_dt, true )
@@ -58,7 +63,8 @@ World::World( double common_dt )
   );
 */
 
-  robot1.init();
+  //robot1.init();
+  robot_sim.init();
 
   phys_world.setGravity( Vector3( 0, 0, -9.81 ) );
 
@@ -71,12 +77,39 @@ World::World( double common_dt )
   //dbg_J_diagram             .setSubNames( { "x", "y", "z", "len" } );
   //dbg_angular_speed2_diagram.setSubNames( { "x", "y", "z", "len" } );
 
-  phys_world.addObject( robot1 );
+  phys_world.addObject( robot_sim );
 }
 
 World::~World()
 {
 }
+
+/*
+RobotDog* World::makeRobotDog()
+{
+  RobotDogSetup setup;
+
+  // front-left: the only leg with real hardware for now
+  setup.leg_fl.motor0 = new MotorJointController()
+  setup.leg_fl.motor0_node_id = 1;
+  setup.leg_fl.motor1_node_id = 2;
+  setup.leg_fl.motor2_node_id = 3;
+  setup.leg_fl.motor0_angle_addon_deg =  15.0f;
+  setup.leg_fl.motor1_angle_addon_deg =  83.0f;
+  setup.leg_fl.motor2_angle_addon_deg = 119.0f;
+
+  // no hardware yet: the legs exist in code but stay silent
+  setup.leg_fr.can = &can_motors_forward;   setup.leg_fr.enabled = false;
+  setup.leg_rl.can = &can_motors_backward;  setup.leg_rl.enabled = false;
+  setup.leg_rr.can = &can_motors_backward;  setup.leg_rr.enabled = false;
+
+  RobotDog* dog = new RobotDog( setup, RobotDogConfig(), RobotMovingMode::PHASE_BASED_PARAMETRIC );
+
+  dog->init();
+
+  return dog;
+}
+*/
 
 void World::draw() const
 {
@@ -85,9 +118,9 @@ void World::draw() const
 
   phys_world.draw( phys_drawer );
   terrain.draw( phys_drawer );
-  robot1.draw( phys_drawer, 1 );
+  robot_sim.draw( phys_drawer, 1 );
 
-  Vector3 p0 = robot1.curTotalCenterOfMass();
+  Vector3 p0 = robot_sim.curTotalCenterOfMass();
 
   //!!gl::drawLine3( p0, p0 + angular_momentum * 10, 0xffffff );
 
@@ -107,15 +140,15 @@ void World::processTick( double dt )
   if ( g_sim.stepIndex() == 100000 )
     g_sim.pause();
 
-  robot1.updateController( dt );
+  robot_sim.updateController( dt );
   phys_world.processTick( dt );
 
-  Vector3 const& center_of_mass = robot1.curTotalCenterOfMass();
+  Vector3 const& center_of_mass = robot_sim.curTotalCenterOfMass();
 
   Vector3 linear_momentum;
   double kinetic_energy;
 
-  robot1.calcMainPhysicalParameters( center_of_mass, linear_momentum, angular_momentum , kinetic_energy );
+  robot_sim.calcMainPhysicalParameters( center_of_mass, linear_momentum, angular_momentum , kinetic_energy );
 
   double linear_momentum_len   = linear_momentum  .length();
   double angular_momentum_len  = angular_momentum .length();
@@ -163,45 +196,45 @@ void World::onKey( uchar ch )
   {
   case 'c':
   case 'C':
-    robot1.setGaitType( DogGaitType::CRAWL1 );
+    robot_sim.setGaitType( DogGaitType::CRAWL1 );
     break;
   case 'v':
   case 'V':
-    robot1.setGaitType( DogGaitType::CRAWL2 );
+    robot_sim.setGaitType( DogGaitType::CRAWL2 );
     break;
   case 'b':
   case 'B':
-    robot1.setGaitType( DogGaitType::CRAWL3 );
+    robot_sim.setGaitType( DogGaitType::CRAWL3 );
     break;
   case 'x':
   case 'X':
-    robot1.setGaitType( DogGaitType::CRAWL4 );
+    robot_sim.setGaitType( DogGaitType::CRAWL4 );
     break;
 
   case 'w':
   case 'W':
-    robot1.setGaitType( DogGaitType::WALK1 );
+    robot_sim.setGaitType( DogGaitType::WALK1 );
     break;
   case 'e':
   case 'E':
-    robot1.setGaitType( DogGaitType::WALK2 );
+    robot_sim.setGaitType( DogGaitType::WALK2 );
     break;
   case 'r':
   case 'R':
-    robot1.setGaitType( DogGaitType::WALK3 );
+    robot_sim.setGaitType( DogGaitType::WALK3 );
     break;
   case 'f':
   case 'F':
-    robot1.setGaitType( DogGaitType::WALK4 );
+    robot_sim.setGaitType( DogGaitType::WALK4 );
     break;
 
   case 't':
   case 'T':
-    robot1.setGaitType( DogGaitType::TROT );
+    robot_sim.setGaitType( DogGaitType::TROT );
     break;
   case 'g':
   case 'G':
-    robot1.setGaitType( DogGaitType::GALLOP );
+    robot_sim.setGaitType( DogGaitType::GALLOP );
     break;
   }
 }

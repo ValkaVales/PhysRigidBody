@@ -10,6 +10,12 @@
     <Filter Include="simple_robots_for_test">
       <UniqueIdentifier>{66f30ad0-e261-4b0a-bb5c-219f9f347eff}</UniqueIdentifier>
     </Filter>
+    <Filter Include="robots\platform">
+      <UniqueIdentifier>{9f1f8418-62f5-4eb6-9780-6824cb97ec8d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="config">
+      <UniqueIdentifier>{1e573f57-6acb-4fa9-8d98-b1fcb5ffce60}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\main\main.cpp">
@@ -21,17 +27,14 @@
     <ClCompile Include="src\main\test_inertia_compare.cpp">
       <Filter>main</Filter>
     </ClCompile>
-    <ClCompile Include="src\robots\motor_joint_controller.cpp">
-      <Filter>robots</Filter>
-    </ClCompile>
-    <ClCompile Include="src\robots\leg_kinematics.cpp">
-      <Filter>robots</Filter>
+    <ClCompile Include="src\simple_robots_for_test\robot1_simple.cpp">
+      <Filter>simple_robots_for_test</Filter>
     </ClCompile>
     <ClCompile Include="src\robots\gait_generator.cpp">
       <Filter>robots</Filter>
     </ClCompile>
-    <ClCompile Include="src\simple_robots_for_test\robot1_simple.cpp">
-      <Filter>simple_robots_for_test</Filter>
+    <ClCompile Include="src\robots\leg_kinematics.cpp">
+      <Filter>robots</Filter>
     </ClCompile>
     <ClCompile Include="src\robots\robot_dog.cpp">
       <Filter>robots</Filter>
@@ -45,6 +48,18 @@
     <ClCompile Include="src\robots\simple_jump.cpp">
       <Filter>robots</Filter>
     </ClCompile>
+    <ClCompile Include="src\robots\platform\dog_platform_pc.cpp">
+      <Filter>robots\platform</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\platform\leg_actuators_sim.cpp">
+      <Filter>robots\platform</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\platform\motor_joint_controller.cpp">
+      <Filter>robots\platform</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\platform\robot_dog_sim.cpp">
+      <Filter>robots\platform</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\main\world.h">
@@ -53,19 +68,22 @@
     <ClInclude Include="src\main\test_inertia_compare.h">
       <Filter>main</Filter>
     </ClInclude>
-    <ClInclude Include="src\robots\motor_joint_controller.h">
-      <Filter>robots</Filter>
+    <ClInclude Include="src\simple_robots_for_test\robot1_simple.h">
+      <Filter>simple_robots_for_test</Filter>
     </ClInclude>
-    <ClInclude Include="src\robots\leg_kinematics.h">
+    <ClInclude Include="src\robots\dog_platform.h">
       <Filter>robots</Filter>
     </ClInclude>
     <ClInclude Include="src\robots\gait_generator.h">
       <Filter>robots</Filter>
     </ClInclude>
-    <ClInclude Include="src\simple_robots_for_test\robot1_simple.h">
-      <Filter>simple_robots_for_test</Filter>
+    <ClInclude Include="src\robots\leg_kinematics.h">
+      <Filter>robots</Filter>
     </ClInclude>
     <ClInclude Include="src\robots\robot_dog.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\robot_dog_config.h">
       <Filter>robots</Filter>
     </ClInclude>
     <ClInclude Include="src\robots\robot_dog_leg.h">
@@ -74,8 +92,17 @@
     <ClInclude Include="src\robots\simple_jump.h">
       <Filter>robots</Filter>
     </ClInclude>
-    <ClInclude Include="src\robots\robot_dog_config.h">
-      <Filter>robots</Filter>
+    <ClInclude Include="src\robots\platform\leg_actuators_sim.h">
+      <Filter>robots\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\platform\motor_joint_controller.h">
+      <Filter>robots\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\platform\robot_dog_sim.h">
+      <Filter>robots\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="src\config\dog_platform_config.h">
+      <Filter>config</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

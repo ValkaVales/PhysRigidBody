@@ -8,6 +8,7 @@
 #include <zygogl/debug/phys_drawer.h>
 #include "simple_robots_for_test/robot1_simple.h"
 #include "robots/robot_dog.h"
+#include "robots/platform/robot_dog_sim.h"
 
 const int X1 = -500;
 const int X2 =  500;
@@ -42,8 +43,12 @@ private:
   //phys::HeightField terrain;
   phys::PhysicsWorld phys_world;
 
+  RobotMovingMode moving_mode;
+
   RobotDogConfig robot_dog_config;
-  RobotDog robot1;
+  //RobotDogSetup robot_dog_setup;
+  //RobotDog robot1;
+  RobotDogSim robot_sim;
 
   MinMaxCur minmax_kinetic_energy;
   MinMaxCur minmax_linear_momentum;
@@ -97,5 +102,8 @@ public:
 
   // KeyCallback
   virtual void onKey( uchar ch );
+
+private:
+  //static RobotDog* makeRobotDog();
 };
 
