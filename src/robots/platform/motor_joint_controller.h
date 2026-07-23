@@ -48,11 +48,16 @@ public:
   
   //Real curTorqueRad  () const { return cur_torque; }
 
-  Real destPosDeg      () const { return dest_pos; }
-  Real destVelocityDeg () const { return dest_velocity; }
+  Real destPosRad() const { return dest_pos; }
+  Real destPosDeg() const { return RAD2DEG( dest_pos ); }
 
-  Real maxVelocityDeg  () const { return max_velocity; }
-  Real maxTorqueDeg    () const { return max_torque; }
+  Real destVelocityRad() const { return dest_velocity; }
+  Real destVelocityDeg() const { return RAD2DEG( dest_velocity ); }
+
+  Real maxVelocityRad() const { return max_velocity; }
+  Real maxVelocityDeg() const { return RAD2DEG( max_velocity ); }
+
+  Real maxTorqueNm() const { return max_torque; }
 
   void setIdle();
   void setDestPosDeg      ( Real pos );

@@ -5,10 +5,10 @@
 
 // ----------------------------------------------------------------- LegSimPlant
 
-LegSimPlant::LegSimPlant( phys::ArticulatedBody* ab, RobotDogConfig const& config, Vector3 const& leg_origin_world_mm, bool inverted_x )
+LegSimPlant::LegSimPlant( phys::ArticulatedBody* ab, RobotDogConfig const& config, Vector3 const& leg_origin_body_mm, bool inverted_x )
   : ab                  ( ab )
   , config              ( &config )
-  , leg_origin_world_mm ( leg_origin_world_mm )
+  , leg_origin_body_mm  ( leg_origin_body_mm )
   , inverted_x          ( inverted_x )
 {
 }
@@ -22,7 +22,7 @@ LegSimPlant::~LegSimPlant()
 
 void LegSimPlant::createBodies()
 {
-  Vector3 const& p0 = leg_origin_world_mm;
+  Vector3 const& p0 = leg_origin_body_mm;
 
   obj1 = &ab->createRigidBody( 0x0000ff );
   obj2 = &ab->createRigidBody( 0x00ffff );
@@ -58,7 +58,7 @@ void LegSimPlant::createBodies()
 
 void LegSimPlant::createJointsAndMotors( phys::RigidBody& trunk )
 {
-  Vector3 const& p0 = leg_origin_world_mm;
+  Vector3 const& p0 = leg_origin_body_mm;
 
   Vector3 p1 = p0 + hipOffsetMm();
   Vector3 p2 = p1;  p2.z -= thighLenMm();
@@ -158,7 +158,7 @@ void RobotDogSim::draw( phys::IPhysicsDrawer const& drawer, Real joints_axis_len
 
 void RobotDogSim::drawLegGoalPoints( RobotDog_Leg const& leg ) const
 {
-  Vector3 p0 = (leg.legOriginWorldMm() / MILLIMETERS_IN_METER) + leg.kinematics().hipOffset();
+  Vector3 p0 = (leg.legOriginBodyMm() / MILLIMETERS_IN_METER) + leg.kinematics().hipOffset();
   Vector3 p0_world = body.localPointToWorld( p0 );
 
   for ( RobotDog_Leg::GoalPoint const& gp : leg.goalPoints() )

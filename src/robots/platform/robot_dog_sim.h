@@ -17,7 +17,7 @@ private:
   phys::ArticulatedBody* ab;
   RobotDogConfig const* config;
 
-  Vector3 leg_origin_world_mm;
+  Vector3 leg_origin_body_mm;
   bool inverted_x;
 
   // Rigid objects. Not owning, just pointers
@@ -30,8 +30,11 @@ private:
   MotorJointController* motor2 = nullptr; // knee
 
 public:
-  LegSimPlant( phys::ArticulatedBody* ab, RobotDogConfig const& config, Vector3 const& leg_origin_world_mm, bool inverted_x );
+  LegSimPlant( phys::ArticulatedBody* ab, RobotDogConfig const& config, Vector3 const& leg_origin_body_mm, bool inverted_x );
   ~LegSimPlant();
+
+  LegSimPlant( LegSimPlant const& ) = delete;
+  LegSimPlant& operator=( LegSimPlant const& ) = delete;
 
   void createBodies();
   void createJointsAndMotors( phys::RigidBody& trunk );
@@ -64,6 +67,9 @@ private:
 public:
   RobotDogSim( phys::PhysicsWorld* phys_world, RobotDogConfig const& config, RobotMovingMode moving_mode );
   ~RobotDogSim();
+
+  RobotDogSim( RobotDogSim const& ) = delete;
+  RobotDogSim& operator=( RobotDogSim const& ) = delete;
 
   RobotDog      & controller()       { return *dog; }
   RobotDog const& controller() const { return *dog; }

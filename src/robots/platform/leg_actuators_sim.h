@@ -29,6 +29,8 @@ private:
 public:
   explicit LegActuatorsSim( Setup const& setup, RobotDogConfig const& config );
 
+  bool isEnabled() const { return true; }
+
   void init();            // nothing to do in the sim
   void update( Real dt ); // steps the joint motor simulation
 
