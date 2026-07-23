@@ -49,7 +49,9 @@ void dogDelayMs( unsigned ms );
 //   struct Setup;                                    // platform-specific wiring
 //   using Motor = ...;                               // MotorJointController / Gim6010
 //
-//   explicit LegActuators*( Setup const& setup );
+//   LegActuators*( Setup const& setup, RobotDogConfig const& config );
+//     - Setup carries only the WIRING (sim motor pointers / CAN ids, addons);
+//       all motor parameters (velocities, torques, angle ranges) come from the config
 //
 //   void init();                                     // bring motors to a working state; no-op in sim
 //   void update( Real dt );                          // per-tick motor simulation; no-op on hw

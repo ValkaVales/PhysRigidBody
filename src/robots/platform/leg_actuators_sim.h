@@ -2,6 +2,7 @@
 
 #include "motor_joint_controller.h"
 #include <zygo/physics/phys_consts.h>
+#include "../robot_dog_config.h"
 
 using namespace zygo;
 
@@ -26,7 +27,7 @@ private:
   MotorJointController* motor2; // knee
 
 public:
-  explicit LegActuatorsSim( Setup const& setup );
+  explicit LegActuatorsSim( Setup const& setup, RobotDogConfig const& config );
 
   void init();            // nothing to do in the sim
   void update( Real dt ); // steps the joint motor simulation

@@ -2,7 +2,7 @@
 #include <zygo/core/assert.h>
 
 
-LegActuatorsSim::LegActuatorsSim( Setup const& setup )
+LegActuatorsSim::LegActuatorsSim( Setup const& setup, RobotDogConfig const& config )
   : motor0 ( setup.motor0 )
   , motor1 ( setup.motor1 )
   , motor2 ( setup.motor2 )

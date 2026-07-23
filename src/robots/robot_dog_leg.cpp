@@ -12,7 +12,7 @@ RobotDog_Leg::RobotDog_Leg( LegActuators::Setup const& actuators_setup, RobotDog
   : leg_origin_world_mm ( leg_origin_world_mm )
   , inverted_x          ( inverted_x )
 
-  , actuators ( actuators_setup )
+  , actuators ( actuators_setup, config )
 
   , lim0 ( config.abduction.min_angle_deg, config.abduction.max_angle_deg )
   , lim1 ( config.hip      .min_angle_deg, config.hip      .max_angle_deg )
