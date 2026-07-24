@@ -72,17 +72,17 @@ void LegSimPlant::createJointsAndMotors( phys::RigidBody& trunk )
   phys::HingeJoint& joint1 = ab->createJoint( obj1  , obj2, p1                          , Vector3( 0.0, 1.0, 0.0 ) );
   phys::HingeJoint& joint2 = ab->createJoint( obj2  , obj3, p2                          , Vector3( 0.0, 1.0, 0.0 ) );
 
-  phys::JointLimits lim0( config->abduction.min_angle_deg, config->abduction.max_angle_deg );
-  phys::JointLimits lim1( config->hip      .min_angle_deg, config->hip      .max_angle_deg );
-  phys::JointLimits lim2( config->knee     .min_angle_deg, config->knee     .max_angle_deg );
+  phys::JointLimits lim0( config->joints.abduction.min_angle_deg, config->joints.abduction.max_angle_deg );
+  phys::JointLimits lim1( config->joints.hip      .min_angle_deg, config->joints.hip      .max_angle_deg );
+  phys::JointLimits lim2( config->joints.knee     .min_angle_deg, config->joints.knee     .max_angle_deg );
 
   joint0.enableAngleLimit( lim0 );
   joint1.enableAngleLimit( lim1 );
   joint2.enableAngleLimit( lim2 );
 
-  motor0 = new MotorJointController( joint0, lim0, config->abduction.max_velocity_deg_s, config->abduction.max_torque_nm ); // abduction
-  motor1 = new MotorJointController( joint1, lim1, config->hip      .max_velocity_deg_s, config->hip      .max_torque_nm ); // hip
-  motor2 = new MotorJointController( joint2, lim2, config->knee     .max_velocity_deg_s, config->knee     .max_torque_nm ); // knee
+  motor0 = new MotorJointController( joint0, lim0, config->actuators.abduction.max_velocity_deg_s, config->actuators.abduction.max_torque_nm ); // abduction
+  motor1 = new MotorJointController( joint1, lim1, config->actuators.hip      .max_velocity_deg_s, config->actuators.hip      .max_torque_nm ); // hip
+  motor2 = new MotorJointController( joint2, lim2, config->actuators.knee     .max_velocity_deg_s, config->actuators.knee     .max_torque_nm ); // knee
 }
 
 LegActuatorsSim::Setup LegSimPlant::makeActuatorsSetup() const

@@ -60,6 +60,9 @@
     <ClCompile Include="src\robots\platform\robot_dog_sim.cpp">
       <Filter>robots\platform</Filter>
     </ClCompile>
+    <ClCompile Include="src\robots\robot_dog_config.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\main\world.h">

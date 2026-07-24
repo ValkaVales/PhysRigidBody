@@ -7,6 +7,7 @@ LegActuatorsSim::LegActuatorsSim( Setup const& setup, RobotDogConfig const& conf
   , motor1 ( setup.motor1 )
   , motor2 ( setup.motor2 )
 {
+  (void)config; // the simplified PC plant receives limits and drive parameters while it is built
   ZgAssert( motor0 && motor1 && motor2 );
 }
 
