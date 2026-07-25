@@ -26,9 +26,9 @@ LegJointConfigs::LegJointConfigs()
 
 
 LegActuatorConfigs::LegActuatorConfigs()
-  : abduction (  50.0f, 10.0f, 9.0f, false )
-  , hip       ( 120.0f,  6.0f, 8.0f, true  ) // 120 deg/s nominal, 420 max (with max voltage, without load)
-  , knee      ( 120.0f,  6.0f, 8.0f, false )
+  : abduction (  800.0f, 12.0f, 9.0f, false )
+  , hip       ( 1500.0f,  9.0f, 8.0f, true  ) // 120 rpm = 720 deg/s nominal,  250 rpm = 1500 deg/s,  300 rpm = 1800 deg/s,  420 rpm = 2520 deg/s max
+  , knee      ( 1500.0f,  9.0f, 8.0f, false )
 {
 }
 

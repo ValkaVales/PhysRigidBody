@@ -100,16 +100,16 @@ void RobotDog::initSimpleJump()
   jump.stand_pos = Vector3( 0.0f, 0.0f, -0.3f );
 
   // Stronger motion: 110 mm from crouch to full extension.
-  jump.crouch_dz_m  =  0.055f;
-  jump.push_dz_m    = -0.055f;
+  jump.crouch_dz_m  =  0.075f;
+  jump.push_dz_m    = -0.050f;
   jump.tuck_dz_m    =  0.065f;
   jump.land_dz_m    = -0.020f;
 
-  jump.crouch_duration_ms   = 450;
-  jump.push_duration_ms     = 120;
-  jump.tuck_duration_ms     = 220;
-  jump.land_duration_ms     = 280;
-  jump.recover_duration_ms  = 450;
+  jump.crouch_duration_ms   = 500;//450;
+  jump.push_duration_ms     = 105;
+  jump.tuck_duration_ms     = 100;//220;
+  jump.land_duration_ms     = 200;//280;
+  jump.recover_duration_ms  = 700;// 450;
 
   jump.prepare_timeout_ms = 4000;
   jump.arrival_timeout_ms = 1600;
