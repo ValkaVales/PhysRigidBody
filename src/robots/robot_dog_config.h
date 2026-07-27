@@ -66,6 +66,12 @@ struct RobotDogConfig
   KneeBend front_knee;
   KneeBend rear_knee;
 
+  // --- foot ---
+  // Radius of the foot sphere.
+  // ONE value feeds both the drawn shape and the physics contact sphere, so they can no longer drift apart.
+  // The IK foot target is the CENTER of this sphere, so this radius is also the offset between the commanded foot point and the ground.
+  Real foot_radius_mm;
+
   // --- leg attachment points on the body, mm ---
   Vector3 leg_origin_fl_mm;
   Vector3 leg_origin_fr_mm;

@@ -37,6 +37,8 @@ RobotDogConfig::RobotDogConfig()
   : front_knee ( KneeBend::BACKWARD )
   , rear_knee  ( KneeBend::BACKWARD )
 
+  , foot_radius_mm ( 28.0f )
+
   , leg_origin_fl_mm (  250.0f, -170.0f, 400.0f )
   , leg_origin_fr_mm (  250.0f,  170.0f, 400.0f )
   , leg_origin_rl_mm ( -250.0f, -170.0f, 400.0f )

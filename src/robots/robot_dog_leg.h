@@ -33,7 +33,6 @@ public:
 
 private:
   Vector3 leg_origin_body_mm;
-  bool inverted_x;
 
   // Platform actuator backend: simulated joint motors on PC, GIM6010 over CAN on stm32.
   LegActuators actuators;
@@ -54,7 +53,6 @@ public:
       LegActuators::Setup const& actuators_setup
     , RobotDogConfig const& config
     , Vector3 const& leg_origin_body_mm
-    , bool inverted_x
     , KneeBend knee_bend
     );
 

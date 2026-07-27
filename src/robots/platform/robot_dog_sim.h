@@ -45,6 +45,11 @@ private:
   Vector3 hipOffsetMm() const { return config->leg_kinematics.hip_offset_mm; }
   Real    thighLenMm () const { return config->leg_kinematics.thigh_len_mm; }
   Real    shinLenMm  () const { return config->leg_kinematics.shin_len_mm; }
+  Real    footRadiusMm () const { return config->foot_radius_mm; }
+
+  // The shoulder always mates toward the middle of the body: -X for the front legs, +X for the rear ones.
+  // Both the mating cylinder and the joint0 anchor use this sign.
+  Real shoulderSignX() const { return inverted_x ? -1.0f : +1.0f; }
 };
 
 

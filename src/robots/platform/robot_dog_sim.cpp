@@ -3,6 +3,13 @@
 #include <zygogl/zygogl.h>
 
 
+// Shoulder mating geometry, mm from the leg origin along X, measured toward the body center.
+// The trunk socket ends at SHOULDER_JOINT_X_MM, the leg stub reaches from _OUTER_ to _INNER_, and the joint0 anchor sits on the mating plane between them.
+static const Real SHOULDER_JOINT_X_MM      = 50.0f;
+static const Real SHOULDER_STUB_OUTER_X_MM = 48.0f;
+static const Real SHOULDER_STUB_INNER_X_MM = 41.0f;
+
+
 // ----------------------------------------------------------------- LegSimPlant
 
 LegSimPlant::LegSimPlant( phys::ArticulatedBody* ab, RobotDogConfig const& config, Vector3 const& leg_origin_body_mm, bool inverted_x )
@@ -37,10 +44,14 @@ void LegSimPlant::createBodies()
   obj1->addCylinderBySegment( 400, p0 + Vector3( 0, -50, -60 ), p0 + Vector3( 0, -22, -60 ), 80 );
   obj1->addCylinderBySegment( 400, p0 + Vector3( 0,  50, -60 ), p0 + Vector3( 0,  22, -60 ), 80 );
 
-  if ( inverted_x )
-    obj1->addCylinderBySegment( 50, p0 + Vector3( -48, 0, 0 ), p0 + Vector3( -41, 0, 0 ), 100 );
-  else
-    obj1->addCylinderBySegment( 50, p0 + Vector3( 48, 0, 0 ), p0 + Vector3( 41, 0, 0 ), 100 );
+  Real const sx = shoulderSignX();
+
+  obj1->addCylinderBySegment(
+  	50,
+    p0 + Vector3( sx * SHOULDER_STUB_OUTER_X_MM, 0, 0 ),
+    p0 + Vector3( sx * SHOULDER_STUB_INNER_X_MM, 0, 0 ),
+    100
+    );
 
   // obj2
   Vector3 p1 = p0 + hipOffsetMm();
@@ -53,7 +64,7 @@ void LegSimPlant::createBodies()
   // obj3
   obj3->addCapsuleBySegment( 40, p2, p3, 32 );
   obj3->addCapsuleBySegment( 40, p3, p4, 20 );
-  obj3->addSphere( 40, p4, 28 );
+  obj3->addSphere( 40, p4, 2 * footRadiusMm() ); // This method gets diameter. We use the same radius as the contact sphere below
 }
 
 void LegSimPlant::createJointsAndMotors( phys::RigidBody& trunk )
@@ -65,10 +76,15 @@ void LegSimPlant::createJointsAndMotors( phys::RigidBody& trunk )
   Vector3 p3 = p2;  p3.z -= shinLenMm() / 2;
   Vector3 p4 = p2;  p4.z -= shinLenMm();
 
-  ab->physWorld()->addContactSphere( *obj3, p4, 30 );
+  // The collision foot and the drawn foot are the SAME sphere - one radius, one place.
+  ab->physWorld()->addContactSphere( *obj3, p4, footRadiusMm() );
 
   // joints
-  phys::HingeJoint& joint0 = ab->createJoint( &trunk, obj1, p0 + Vector3( -50, 0,    0 ), Vector3( 1.0, 0.0, 0.0 ) );
+  // joint0 sits on the shoulder mating plane, which is mirrored for the rear legs.
+  // The anchor lies ON the hinge axis, so this does not change the constraint itself - it just puts the joint, its debug axis and its lever arms where the mechanism is.
+  Real const sx = shoulderSignX();
+
+  phys::HingeJoint& joint0 = ab->createJoint( &trunk, obj1, p0 + Vector3( sx * SHOULDER_JOINT_X_MM, 0, 0 ), Vector3( 1.0, 0.0, 0.0 ) );
   phys::HingeJoint& joint1 = ab->createJoint( obj1  , obj2, p1                          , Vector3( 0.0, 1.0, 0.0 ) );
   phys::HingeJoint& joint2 = ab->createJoint( obj2  , obj3, p2                          , Vector3( 0.0, 1.0, 0.0 ) );
 
@@ -158,12 +174,15 @@ void RobotDogSim::draw( phys::IPhysicsDrawer const& drawer, Real joints_axis_len
 
 void RobotDogSim::drawLegGoalPoints( RobotDog_Leg const& leg ) const
 {
-  Vector3 p0 = (leg.legOriginBodyMm() / MILLIMETERS_IN_METER) + leg.kinematics().hipOffset();
-  Vector3 p0_world = body.localPointToWorld( p0 );
+  // Goal points live in the LEG ORIGIN frame - the same frame LegKinematics::forward() returns,
+  // and forward() already adds hip_offset itself (px = hip_offset.x + x_plane).
+  // Adding hip_offset here as well counted it twice and drew every point 60 mm off.
+  Vector3 const p0       = leg.legOriginBodyMm() / MILLIMETERS_IN_METER;
+  Vector3 const p0_world = body.localPointToWorld( p0 );
 
   for ( RobotDog_Leg::GoalPoint const& gp : leg.goalPoints() )
   {
-    Vector3 const& p = body.localPointToWorld( p0 + gp.pos_local_m );
+    Vector3 const p = body.localPointToWorld( p0 + gp.pos_local_m );
     gl::drawLine3( p0_world, p, 0xffffff );
     gl::drawSphere( p, 0.005, 0xff0000 );
   }

@@ -29,9 +29,9 @@ World::World( double common_dt )
   //: terrain ( -2.0, -2.0, 0.10, 41, 41, 0.0 )
   , phys_world ( &terrain )
 
-  //, moving_mode ( RobotMovingMode::PHASE_BASED_PARAMETRIC )
+  , moving_mode ( RobotMovingMode::PHASE_BASED_PARAMETRIC )
   //, moving_mode ( RobotMovingMode::GOAL_POINTS )
-  , moving_mode ( RobotMovingMode::SIMPLE_JUMPING )
+  //, moving_mode ( RobotMovingMode::SIMPLE_JUMPING )
 
   , robot_dog_config()
   //, robot_dog_setup()
@@ -69,6 +69,12 @@ World::World( double common_dt )
   robot_sim.init();
 
   phys_world.setGravity( Vector3( 0, 0, -9.81 ) );
+  phys_world.settings.step.substeps = 5;
+  phys_world.settings.step.max_velocity_iterations = 250;
+  phys_world.settings.step.position_iterations = 10;
+
+  //phys_world.settings.joints.position_solver_activation_error = 1e-5;
+  //phys_world.settings.joints.max_position_linear_correction   = 1e-2;
 
   linear_momentum_diagram .setCurveNames( { "x", "y", "z", "len" } );
   angular_momentum_diagram.setCurveNames( { "x", "y", "z", "len" } );

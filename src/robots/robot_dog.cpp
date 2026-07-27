@@ -8,10 +8,10 @@ RobotDog::RobotDog( RobotDogSetup const& setup, RobotDogConfig const& config, Ro
 
   , moving_mode ( moving_mode )
 
-  , leg_fl ( setup.leg_fl, this->config, this->config.leg_origin_fl_mm, true , this->config.front_knee )
-  , leg_fr ( setup.leg_fr, this->config, this->config.leg_origin_fr_mm, true , this->config.front_knee )
-  , leg_rl ( setup.leg_rl, this->config, this->config.leg_origin_rl_mm, false, this->config.rear_knee  )
-  , leg_rr ( setup.leg_rr, this->config, this->config.leg_origin_rr_mm, false, this->config.rear_knee  )
+  , leg_fl ( setup.leg_fl, this->config, this->config.leg_origin_fl_mm, this->config.front_knee )
+  , leg_fr ( setup.leg_fr, this->config, this->config.leg_origin_fr_mm, this->config.front_knee )
+  , leg_rl ( setup.leg_rl, this->config, this->config.leg_origin_rl_mm, this->config.rear_knee  )
+  , leg_rr ( setup.leg_rr, this->config, this->config.leg_origin_rr_mm, this->config.rear_knee  )
 
   , simple_jump_controller ( leg_fl, leg_fr, leg_rl, leg_rr )
 {
