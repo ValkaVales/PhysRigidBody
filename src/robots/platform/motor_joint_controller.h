@@ -23,8 +23,20 @@ private:
 
   phys::JointLimits limits;
 
-  Real total_max_velocity;
+  // Two DIFFERENT speeds, deliberately.
+  //   command_max_velocity - the fastest this controller may be ASKED to run (the ceiling
+  //                          for setMaxVelocityDeg and the value handed to the servo);
+  //   no_load_speed        - where the torque-speed curve reaches zero torque.
+  // They used to be one field, so a command at the ceiling arrived with exactly zero
+  // torque available and the joint could never get there.
+  Real command_max_velocity;
+  Real no_load_speed;
+
+  // Two DIFFERENT torques, likewise.
+  //   total_max_torque - the driver current limit: the flat top of the curve;
+  //   stall_torque     - the voltage-limited line extrapolated down to zero speed.
   Real total_max_torque;
+  Real stall_torque;
 
   Real dest_pos;
   Real dest_velocity;
@@ -38,7 +50,14 @@ private:
   bool has_drive_speed;
 
 public:
-  MotorJointController( phys::HingeJoint& joint, phys::JointLimits limits, Real total_max_velocity, Real total_max_torque );
+  MotorJointController(
+      phys::HingeJoint& joint
+    , phys::JointLimits limits
+    , Real max_velocity_deg_s   // command ceiling
+    , Real no_load_speed_deg_s  // curve: zero torque here
+    , Real max_torque_nm        // curve: current-limited flat top
+    , Real stall_torque_nm      // curve: voltage-limited line extrapolated to zero speed
+    );
 
   Mode curMode() const { return mode; }
 
@@ -63,9 +82,16 @@ public:
 
   Real maxTorqueNm() const { return max_torque; }
 
-  Real totalMaxVelocityRad() const { return total_max_velocity; }
-  Real totalMaxVelocityDeg() const { return RAD2DEG( total_max_velocity ); }
-  Real totalMaxTorqueNm   () const { return total_max_torque; }
+  Real commandMaxVelocityRad() const { return command_max_velocity; }
+  Real commandMaxVelocityDeg() const { return RAD2DEG( command_max_velocity ); }
+  Real totalMaxTorqueNm     () const { return total_max_torque; }
+
+  Real noLoadSpeedRad() const { return no_load_speed; }
+  Real noLoadSpeedDeg() const { return RAD2DEG( no_load_speed ); }
+  Real stallTorqueNm  () const { return stall_torque; }
+
+  // Speed up to which the current limit binds and the full torque is available.
+  Real cornerSpeedRad() const;
 
   phys::JointLimits const& jointLimits() const { return limits; }
 
@@ -75,9 +101,12 @@ public:
 
   // Torque the motor can actually produce at its current speed.
   //
-  // Linear approximation of the datasheet torque-speed curve:
+  // Two-branch approximation of the datasheet torque-speed curve:
   //
-  //     tau(w) = tau_stall * ( 1 - w / w_no_load )
+  //     tau(w) = min( tau_current_limit, tau_stall * ( 1 - w / w_no_load ) )
+  //
+  // The flat branch is the driver current limit, the sloped one is back-EMF eating the
+  // voltage headroom. Set stall_torque == total_max_torque to get the old pure-linear model.
   //
   // speed_along_drive is the speed PROJECTED ONTO THE DIRECTION THE MOTOR IS DRIVING.
   //   > 0  the motor runs together with the motion, back-EMF eats the torque;

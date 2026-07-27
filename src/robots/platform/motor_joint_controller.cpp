@@ -24,24 +24,48 @@ Real MotorJointController::driveDirection( Real error )
 }
 
 
-MotorJointController::MotorJointController( phys::HingeJoint& joint, phys::JointLimits limits, Real total_max_velocity, Real total_max_torque )
+MotorJointController::MotorJointController(
+    phys::HingeJoint& joint
+  , phys::JointLimits limits
+  , Real max_velocity_deg_s
+  , Real no_load_speed_deg_s
+  , Real max_torque_nm
+  , Real stall_torque_nm
+)
   : joint   ( joint )
   , limits  ( limits )
 
-  , total_max_velocity  ( DEG2RAD( total_max_velocity ) )
-  , total_max_torque    ( total_max_torque )
+  , command_max_velocity ( DEG2RAD( max_velocity_deg_s ) )
+  , no_load_speed        ( DEG2RAD( no_load_speed_deg_s ) )
+
+  , total_max_torque ( max_torque_nm )
+  , stall_torque     ( stall_torque_nm )
 
   , dest_pos      ( 0.0 )
   , dest_velocity ( 0.0 )
   , dest_torque   ( 0.0 )
 
-  , max_velocity  ( DEG2RAD( total_max_velocity ) )
-  , max_torque    ( total_max_torque )
+  , max_velocity  ( DEG2RAD( max_velocity_deg_s ) )
+  , max_torque    ( max_torque_nm )
 
   , drive_speed     ( 0.0 )
   , has_drive_speed ( false )
 {
-  ZgAssert( this->total_max_velocity > BIG_EPSILON );
+  ZgAssert( this->command_max_velocity > BIG_EPSILON );
+
+  // At the no-load speed the available torque is zero, so a command ceiling sitting on it
+  // is a command the joint can never reach.
+  ZgAssert( this->no_load_speed > this->command_max_velocity );
+
+  ZgAssert( this->stall_torque >= this->total_max_torque );
+}
+
+Real MotorJointController::cornerSpeedRad() const
+{
+  if ( stall_torque <= BIG_EPSILON )
+    return REAL_ZERO;
+
+  return no_load_speed * (REAL_ONE - total_max_torque / stall_torque);
 }
 
 Real MotorJointController::curPosDeg() const
@@ -58,12 +82,14 @@ Real MotorJointController::curVelocityDeg() const
 
 Real MotorJointController::availableTorque( Real speed_along_drive ) const
 {
-  Real torque = total_max_torque;
+  // Voltage-limited branch: back-EMF grows with speed and eats the headroom.
+  Real torque = stall_torque;
 
-  if ( total_max_velocity > BIG_EPSILON )
-    torque *= REAL_ONE - speed_along_drive / total_max_velocity;
+  if ( no_load_speed > BIG_EPSILON )
+    torque *= REAL_ONE - speed_along_drive / no_load_speed;
 
-  // Negative speed_along_drive means the motor is braking and the formula gives more than the stall torque - the driver current limit caps it at max_torque.
+  // Current-limited branch: below the corner speed the line is above the driver limit, so the limit is what binds.
+  // The same clamp covers a negative speed_along_drive - the motor being back-driven (braking, landing), where the line would promise more than stall.
   toRange( torque, REAL_ZERO, max_torque );
 
   return torque;
@@ -139,7 +165,7 @@ void MotorJointController::setDestTorque( Real torque )
 void MotorJointController::setMaxVelocityDeg( Real max_velocity )
 {
   this->max_velocity = DEG2RAD( max_velocity );
-  toRange( this->max_velocity, 0.0, total_max_velocity );
+  toRange( this->max_velocity, 0.0, command_max_velocity );
 
   if ( mode == MODE_VELOCITY )
     toRange( dest_velocity, -this->max_velocity, this->max_velocity );

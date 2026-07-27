@@ -62,6 +62,10 @@ private:
 
   phys::RigidBody& body;
 
+  // Trunk center of mass in the DESIGN frame the geometry was authored in.
+  // Latched once at the end of the ctor; see the comment there and in drawLegGoalPoints().
+  Vector3 body_design_com_m;
+
   LegSimPlant plant_fl; // front-left
   LegSimPlant plant_fr; // front-right
   LegSimPlant plant_rl; // rear-left

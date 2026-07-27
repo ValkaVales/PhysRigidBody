@@ -64,7 +64,10 @@ void LegSimPlant::createBodies()
   // obj3
   obj3->addCapsuleBySegment( 40, p2, p3, 32 );
   obj3->addCapsuleBySegment( 40, p3, p4, 20 );
-  obj3->addSphere( 40, p4, 2 * footRadiusMm() ); // This method gets diameter. We use the same radius as the contact sphere below
+
+  // NOTE the *2: RigidBody::addSphere takes a DIAMETER, PhysicsWorld::addContactSphere a RADIUS.
+  // That mismatch is exactly why the collision foot used to be about twice the drawn one.
+  obj3->addSphere( 40, p4, footRadiusMm() * 2.0f );
 }
 
 void LegSimPlant::createJointsAndMotors( phys::RigidBody& trunk )
@@ -96,9 +99,13 @@ void LegSimPlant::createJointsAndMotors( phys::RigidBody& trunk )
   joint1.enableAngleLimit( lim1 );
   joint2.enableAngleLimit( lim2 );
 
-  motor0 = new MotorJointController( joint0, lim0, config->actuators.abduction.max_velocity_deg_s, config->actuators.abduction.max_torque_nm ); // abduction
-  motor1 = new MotorJointController( joint1, lim1, config->actuators.hip      .max_velocity_deg_s, config->actuators.hip      .max_torque_nm ); // hip
-  motor2 = new MotorJointController( joint2, lim2, config->actuators.knee     .max_velocity_deg_s, config->actuators.knee     .max_torque_nm ); // knee
+  ActuatorConfig const& act0 = config->actuators.abduction;
+  ActuatorConfig const& act1 = config->actuators.hip;
+  ActuatorConfig const& act2 = config->actuators.knee;
+
+  motor0 = new MotorJointController( joint0, lim0, act0.max_velocity_deg_s, act0.no_load_speed_deg_s, act0.max_torque_nm, act0.stall_torque_nm ); // abduction
+  motor1 = new MotorJointController( joint1, lim1, act1.max_velocity_deg_s, act1.no_load_speed_deg_s, act1.max_torque_nm, act1.stall_torque_nm ); // hip
+  motor2 = new MotorJointController( joint2, lim2, act2.max_velocity_deg_s, act2.no_load_speed_deg_s, act2.max_torque_nm, act2.stall_torque_nm ); // knee
 }
 
 LegActuatorsSim::Setup LegSimPlant::makeActuatorsSetup() const
@@ -158,6 +165,12 @@ RobotDogSim::RobotDogSim( phys::PhysicsWorld* phys_world, RobotDogConfig const& 
   setup.leg_rr = plant_rr.makeActuatorsSetup();
 
   dog = new RobotDog( setup, this->config, moving_mode );
+
+  // Latch the trunk COM while it is still the DESIGN-frame one.
+  // rebuildPhysicalParameters_afterAllShapesAdded() shifts every shape so that the COM lands at the local origin,
+  // and from then on localPointToWorld() expects points measured from the COM, not from the (0,0,0) the geometry was authored around.
+  // Nothing has moved the assembly yet, so centerOfMassPos() here is exactly that design-frame offset.
+  body_design_com_m = body.centerOfMassPos();
 }
 
 RobotDogSim::~RobotDogSim()
@@ -174,10 +187,17 @@ void RobotDogSim::draw( phys::IPhysicsDrawer const& drawer, Real joints_axis_len
 
 void RobotDogSim::drawLegGoalPoints( RobotDog_Leg const& leg ) const
 {
-  // Goal points live in the LEG ORIGIN frame - the same frame LegKinematics::forward() returns,
-  // and forward() already adds hip_offset itself (px = hip_offset.x + x_plane).
+  // Two separate corrections live in these two lines.
+  //
+  // 1. Goal points are in the LEG ORIGIN frame - the same frame LegKinematics::forward()
+  //    returns, and forward() already adds hip_offset itself (px = hip_offset.x + x_plane).
   // Adding hip_offset here as well counted it twice and drew every point 60 mm off.
-  Vector3 const p0       = leg.legOriginBodyMm() / MILLIMETERS_IN_METER;
+  //
+  // 2. leg_origin_body_mm is a DESIGN-frame coordinate, but localPointToWorld() expects a
+  //    point measured from the body center of mass, which the engine moved to the local
+  //    origin when it built the trunk. Without the subtraction every point was drawn
+  //    body_design_com_m (~400 mm up) away from the leg.
+  Vector3 const p0       = leg.legOriginBodyMm() / MILLIMETERS_IN_METER - body_design_com_m;
   Vector3 const p0_world = body.localPointToWorld( p0 );
 
   for ( RobotDog_Leg::GoalPoint const& gp : leg.goalPoints() )

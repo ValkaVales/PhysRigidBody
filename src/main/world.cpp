@@ -29,9 +29,9 @@ World::World( double common_dt )
   //: terrain ( -2.0, -2.0, 0.10, 41, 41, 0.0 )
   , phys_world ( &terrain )
 
-  , moving_mode ( RobotMovingMode::PHASE_BASED_PARAMETRIC )
+  //, moving_mode ( RobotMovingMode::PHASE_BASED_PARAMETRIC )
   //, moving_mode ( RobotMovingMode::GOAL_POINTS )
-  //, moving_mode ( RobotMovingMode::SIMPLE_JUMPING )
+  , moving_mode ( RobotMovingMode::SIMPLE_JUMPING )
 
   , robot_dog_config()
   //, robot_dog_setup()
