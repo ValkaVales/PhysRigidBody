@@ -90,9 +90,6 @@ public:
   Real noLoadSpeedDeg() const { return RAD2DEG( no_load_speed ); }
   Real stallTorqueNm  () const { return stall_torque; }
 
-  // Speed up to which the current limit binds and the full torque is available.
-  Real cornerSpeedRad() const;
-
   phys::JointLimits const& jointLimits() const { return limits; }
 
   // Sign of the direction the servo is currently pushing.

@@ -51,12 +51,13 @@ LegJointConfigs::LegJointConfigs()
 }
 
 
-// GIM6010-8, driven from a 10S LiFePO4 pack. Design point: 32 V bus (the flat discharge
-// plateau), NOT the 35 V it reaches right off the charger - the robot should behave the
-// same at 80 % state of charge as at 100 %.
+// Design point for every actuator: a 32 V bus - the flat LiFePO4 discharge plateau, NOT the 35 V the pack shows right off the charger.
+// The robot should behave the same at 80 % state of charge as at 100 %.
 //
-// Where the numbers come from (datasheet + the 6010-8 characteristic curve, which is a
-// 24 V plot: its 285 rpm no-load / 12.3 rpm/V ~ 23 V):
+// ----------------------------------------------------------------- hip and knee: GIM6010-8
+//
+// From the datasheet plus the 6010-8 characteristic curve, which is a 24 V plot
+// (its 285 rpm no-load / 12.3 rpm/V ~ 23 V):
 //
 //   no-load speed   285 rpm @ 24 V  ->  x 32/24  =  380 rpm  =  2280 deg/s
 //   droop slope     (285 - 137) rpm / 9.7 N*m    =  15.3 rpm per N*m
@@ -64,15 +65,33 @@ LegJointConfigs::LegJointConfigs()
 //   current-limited peak   25 A * 0.47 N*m/A     =  11 N*m  ->  9 N*m kept as margin
 //   continuous             10.5 A * 0.47         =  5 N*m   (datasheet rated torque)
 //
-// With these, the flat top runs to 2280 * (1 - 9/25) = ~1460 deg/s (243 rpm), so the
-// 1500 deg/s command ceiling now sits just past the corner with ~8.5 N*m still available
-// instead of the exact 0 N*m the old single-number model gave it.
+// The flat top runs to 2280 * (1 - 9/25) = ~1460 deg/s (243 rpm), so the 1500 deg/s command
+// ceiling sits just past the corner with ~8.5 N*m still available.
 //
-// The abduction runs a 9:1 stage instead of 8:1, so its torque is scaled by 9/8 and its
-// speeds by 8/9.
+// ----------------------------------------------- abduction: Eaglepower LA8308 KV90 + printed 9:1
+//
+// Planetary, sun 8 / planet 28 / ring 64 (8 + 2*28 = 64, consistent), sun driven, ring fixed, carrier out:  i = 1 + 64/8 = 9.
+//
+// The MOTOR is not what limits this joint. At 32 V it gives
+//   no-load   90 rpm/V * 32 V = 2880 rpm  ->  320 rpm at the output  =  1920 deg/s
+//   torque    22 A * (8.27/90) N*m/A = 2.0 N*m  ->  ~15 N*m at the output
+// and its winding is so low-resistance (0.186 ohm) that the voltage-limited line only starts to bite near no-load - hence the very large stall_torque_nm below,
+// which makes the modelled curve almost a rectangle. That is correct for this motor, unlike the GIM which really droops.
+//
+// The PRINTED GEARS are the limit, and by a wide margin. Only three planets fit (four collide: the neighbour chord is 25.5 modules against a 30-module planet OD),
+// an 8-tooth sun is well below the 17-tooth undercut limit, and printed plastic fatigues far below its tensile figure.
+// Lewis with Y ~ 0.25, three planets at a 1.25 load-sharing factor:
+//
+//   tau_out = sigma * b * m * Y * n_eff * (m * 8 / 2) * 9 * eta / 1000
+//
+// which lands around 3 N*m for m 1.0 / b 12 mm / 15 MPa and around 5 N*m for m 1.25.
+// So the numbers below are the GEARBOX rating, not the motor's - retune them once the real module, face width and material are fixed.
+//
+// The joint itself needs about 3.6 N*m worst case (a foot 50 mm off the abduction axis under a
+// 3 g landing), so there is margin, but not much.
 LegActuatorConfigs::LegActuatorConfigs()
   //             v_cmd   v_no_load  tau_peak  tau_stall  tau_cont  gear   inverted
-  : abduction (  800.0f,  2030.0f,    12.0f,     28.0f,     5.6f,   9.0f, false )
+  : abduction (  600.0f,  1800.0f,     5.0f,    120.0f,     3.0f,   9.0f, false )
   , hip       ( 1500.0f,  2280.0f,     9.0f,     25.0f,     5.0f,   8.0f, true  ) // 120 rpm = 720 deg/s nominal,  250 rpm = 1500 deg/s,  300 rpm = 1800 deg/s,  420 rpm = 2520 deg/s max
   , knee      ( 1500.0f,  2280.0f,     9.0f,     25.0f,     5.0f,   8.0f, false )
 {

@@ -60,14 +60,6 @@ MotorJointController::MotorJointController(
   ZgAssert( this->stall_torque >= this->total_max_torque );
 }
 
-Real MotorJointController::cornerSpeedRad() const
-{
-  if ( stall_torque <= BIG_EPSILON )
-    return REAL_ZERO;
-
-  return no_load_speed * (REAL_ONE - total_max_torque / stall_torque);
-}
-
 Real MotorJointController::curPosDeg() const
 {
   return RAD2DEG( curPosRad() );
