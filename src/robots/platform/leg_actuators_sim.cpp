@@ -12,7 +12,7 @@ LegActuatorsSim::LegActuatorsSim( Setup const& setup, RobotDogConfig const& conf
   ZgAssert( motor0 && motor1 && motor2 );
 }
 
-void LegActuatorsSim::init()
+bool LegActuatorsSim::init()
 {
   // The simulated motors are ready right after the plant is built.
   // Latch the build pose so the belt layer has a drive direction before the first command.
@@ -21,6 +21,7 @@ void LegActuatorsSim::init()
   dest_q.q2 = motor2->curPosRad();
 
   has_dest_q = true;
+  return true;
 }
 
 void LegActuatorsSim::setBeltCoupled( bool on )
@@ -65,6 +66,12 @@ void LegActuatorsSim::setJointAnglesRad( phys::JointAngles const& q )
   motor0->setDestPosRad( q.q0 );
   motor1->setDestPosRad( q.q1 );
   motor2->setDestPosRad( q.q2 );
+}
+
+bool LegActuatorsSim::moveToJointAnglesSlowly( phys::JointAngles const& target_q, Real velocity_deg_s )
+{
+  setJointAnglesRad( target_q );
+  return true;
 }
 
 

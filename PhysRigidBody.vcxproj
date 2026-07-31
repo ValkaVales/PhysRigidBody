@@ -145,6 +145,7 @@
     <ClCompile Include="src\robots\platform\dog_platform_pc.cpp" />
     <ClCompile Include="src\robots\platform\leg_actuators_sim.cpp" />
     <ClCompile Include="src\robots\platform\motor_joint_controller.cpp" />
+    <ClCompile Include="src\robots\platform\robot_dog_leg_ex.cpp" />
     <ClCompile Include="src\robots\platform\robot_dog_sim.cpp" />
     <ClCompile Include="src\robots\robot_dog.cpp" />
     <ClCompile Include="src\robots\robot_dog_config.cpp" />

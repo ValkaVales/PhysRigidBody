@@ -78,8 +78,9 @@ public:
   explicit LegActuatorsSim( Setup const& setup, RobotDogConfig const& config );
 
   bool isEnabled() const { return true; }
+  void disarm() {}
 
-  void init();            // latches the pose the plant was built in
+  bool init();            // latches the pose the plant was built in
   void update( Real dt ); // steps the joint motor simulation
 
   // Current joint angles (model frame of LegKinematics).
@@ -88,10 +89,12 @@ public:
 
   // Command all three joints at once.
   void setJointAnglesRad( phys::JointAngles const& q );
+  bool moveToJointAnglesSlowly( phys::JointAngles const& target_q, Real velocity_deg_s );
 
   // The sim motors converge on their own in update(); nothing to wait for.
   bool waitForTargetAngles() { return true; }
 
+  //
   Motor& abduction () { return *motor0; }
   Motor& hip       () { return *motor1; }
   Motor& knee      () { return *motor2; }
