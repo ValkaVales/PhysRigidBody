@@ -58,7 +58,7 @@ bool LegActuatorsSim::readJointAnglesRad( phys::JointAngles& q )
   return true;
 }
 
-void LegActuatorsSim::setJointAnglesRad( phys::JointAngles const& q )
+bool LegActuatorsSim::setJointAnglesRad( phys::JointAngles const& q )
 {
   dest_q     = q;
   has_dest_q = true;
@@ -66,6 +66,8 @@ void LegActuatorsSim::setJointAnglesRad( phys::JointAngles const& q )
   motor0->setDestPosRad( q.q0 );
   motor1->setDestPosRad( q.q1 );
   motor2->setDestPosRad( q.q2 );
+
+  return true;
 }
 
 bool LegActuatorsSim::moveToJointAnglesSlowly( phys::JointAngles const& target_q, Real velocity_deg_s )

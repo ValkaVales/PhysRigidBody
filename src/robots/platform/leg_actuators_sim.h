@@ -88,7 +88,7 @@ public:
   bool readJointAnglesRad( phys::JointAngles& q );
 
   // Command all three joints at once.
-  void setJointAnglesRad( phys::JointAngles const& q );
+  bool setJointAnglesRad( phys::JointAngles const& q );
   bool moveToJointAnglesSlowly( phys::JointAngles const& target_q, Real velocity_deg_s );
 
   // The sim motors converge on their own in update(); nothing to wait for.
