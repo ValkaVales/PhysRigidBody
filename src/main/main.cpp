@@ -9,7 +9,7 @@
 using namespace zygo;
 
 
-const int TICKS_BEFORE_DRAW = 10;// 100;
+const int TICKS_BEFORE_DRAW = 1;// 100;
 const double DT = 0.005;// 0.001;
 
 const double CAMERA_MOVING_SPEED    = 0.1;

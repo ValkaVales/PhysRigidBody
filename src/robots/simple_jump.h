@@ -16,6 +16,7 @@ enum class SimpleJumpPhase : u8
   PUSH,
   TUCK,
   LAND,
+  LAND2,
   RECOVER,
 
   // A short pause at stand_pos before the next repeated jump.
@@ -46,10 +47,12 @@ struct SimpleJumpParams
   // push_dz   < 0 — extend the leg;
   // tuck_dz   > 0 — tuck the leg;
   // land_dz   < 0 — extend the leg slightly for landing.
+  // land2_dz  > 0 — tuck the leg again while landing.
   Real crouch_dz_m;
   Real push_dz_m;
   Real tuck_dz_m;
   Real land_dz_m;
+  Real land2_dz_m;
 
   // Duration of the commanded trajectory.
   // After this duration expires, the controller holds the exact endpoint and waits until every active leg has actually reached it.
@@ -57,6 +60,7 @@ struct SimpleJumpParams
   u32 push_duration_ms;
   u32 tuck_duration_ms;
   u32 land_duration_ms;
+  u32 land2_duration_ms;
   u32 recover_duration_ms;
 
   // Maximum time to reach stand_pos before the first jump.

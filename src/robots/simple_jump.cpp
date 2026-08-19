@@ -16,7 +16,8 @@ SimpleJumpParams::SimpleJumpParams()
   , crouch_duration_ms   ( 450 )
   , push_duration_ms     ( 220 )
   , tuck_duration_ms     ( 220 )
-  , land_duration_ms     ( 280 )
+  , land_duration_ms     ( 180 )
+  , land2_duration_ms    ( 280 )
   , recover_duration_ms  ( 450 )
 
   , prepare_timeout_ms   ( 4000 )
@@ -212,7 +213,7 @@ void SimpleJumpController::startSimpleJumpPhase(
 )
 {
   simple_jump_phase           = phase;
-  simple_jump_stage          = SimpleJumpStage::MOVING;
+  simple_jump_stage           = SimpleJumpStage::MOVING;
   simple_jump_phase_start_ms  = now_ms;
 
   simple_jump_segment_start   = simple_jump_current_pos;
@@ -365,17 +366,11 @@ bool SimpleJumpController::updateSimpleJump( double time )
 
   Vector3 const stand_pos = simple_jump_params.stand_pos;
 
-  Vector3 crouch_pos = stand_pos;
-  crouch_pos.z += simple_jump_params.crouch_dz_m;
-
-  Vector3 push_pos = stand_pos;
-  push_pos.z += simple_jump_params.push_dz_m;
-
-  Vector3 tuck_pos = stand_pos;
-  tuck_pos.z += simple_jump_params.tuck_dz_m;
-
-  Vector3 land_pos = stand_pos;
-  land_pos.z += simple_jump_params.land_dz_m;
+  Vector3 crouch_pos  = stand_pos;    crouch_pos.z += simple_jump_params.crouch_dz_m;
+  Vector3 push_pos    = stand_pos;    push_pos  .z += simple_jump_params.push_dz_m;
+  Vector3 tuck_pos    = stand_pos;    tuck_pos  .z += simple_jump_params.tuck_dz_m;
+  Vector3 land_pos    = stand_pos;    land_pos  .z += simple_jump_params.land_dz_m;
+  Vector3 land2_pos   = stand_pos;    land2_pos .z += simple_jump_params.land2_dz_m;
 
   switch ( simple_jump_phase )
   {
@@ -419,6 +414,15 @@ bool SimpleJumpController::updateSimpleJump( double time )
       return updateSimpleJumpSegment(
         now_ms,
         simple_jump_params.land_duration_ms,
+        SimpleJumpPhase::LAND2,
+        land2_pos,
+        false
+      );
+
+    case SimpleJumpPhase::LAND2:
+      return updateSimpleJumpSegment(
+        now_ms,
+        simple_jump_params.land2_duration_ms,
         SimpleJumpPhase::RECOVER,
         stand_pos,
         false
