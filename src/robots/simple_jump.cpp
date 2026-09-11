@@ -26,7 +26,7 @@ SimpleJumpParams::SimpleJumpParams()
   // Just default params!
   // use RobotDog::initSimpleJump()
   , crouch          ( SimpleJumpPhase::CROUCH     ,  0.055f, 450 )
-  , push            ( SimpleJumpPhase::PUSH       , -0.055f, 220, true )
+  , push            ( SimpleJumpPhase::PUSH       , -0.055f, 220, true, false )
   , tuck            ( SimpleJumpPhase::TUCK       ,  0.065f, 220, false, false )
   , before_land     ( SimpleJumpPhase::BEFORE_LAND, -0.020f,  30, false, false )
   , land            ( SimpleJumpPhase::LAND       ,  0.020f, 180 )
@@ -303,7 +303,8 @@ bool SimpleJumpController::updateSimpleJumpSegment(
   u32 duration_ms,
   SimpleJumpPhase next_phase,
   Vector3 const& next_target,
-  bool use_fast_curve
+  bool use_fast_curve,
+  bool wait_legs_after_phase
 )
 {
   if ( simple_jump_stage == SimpleJumpStage::WAITING_FOR_LEGS )
@@ -347,7 +348,10 @@ bool SimpleJumpController::updateSimpleJumpSegment(
     if ( !moveAllActiveLegsTo( simple_jump_segment_target ) )
       return fail( "could not command the exact phase endpoint" );
 
-    startWaitingForLegs( now_ms );
+    if ( wait_legs_after_phase )
+      startWaitingForLegs( now_ms );
+    else
+      startSimpleJumpPhase( next_phase, next_target, now_ms );
   }
 
   return true;
@@ -449,7 +453,8 @@ bool SimpleJumpController::updateSimpleJump( double time )
       cur_phase->duration_ms,
       next_phase->phase_type,
       next_phase_pos,
-      cur_phase->use_fast_curve
+      cur_phase->use_fast_curve,
+      cur_phase->wait_legs_after_phase
     );
   }
 

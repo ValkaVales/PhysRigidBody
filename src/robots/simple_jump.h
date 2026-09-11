@@ -146,7 +146,8 @@ private:
     u32 duration_ms,
     SimpleJumpPhase next_phase,
     Vector3 const& next_target,
-    bool use_fast_curve
+    bool use_fast_curve,
+    bool wait_legs_after_phase
   );
 
   bool updateWaitingForLegs(

@@ -249,8 +249,8 @@ bool RobotDog::initSimpleJump()
   case JumpProfile::AVERAGE_JUMP:
     jump.crouch     .set(  0.095f, 500 );
     jump.push       .set( -0.050f, 300 );
-    jump.tuck       .set(  0.080f,  50 );
-    jump.before_land.set( -0.020f,  10 );
+    jump.tuck       .set(  0.080f,  80 );
+    jump.before_land.set( -0.020f,  80 );
     jump.land       .set(  0.070f, 150 );
     jump.recover    .set(  0.000f, 700 );
     break;
@@ -258,8 +258,8 @@ bool RobotDog::initSimpleJump()
   case JumpProfile::AVERAGE2_JUMP:
     jump.crouch     .set(  0.095f, 500 );
     jump.push       .set( -0.050f, 200 );
-    jump.tuck       .set(  0.080f,  70 );
-    jump.before_land.set( -0.020f,  80 );
+    jump.tuck       .set(  0.080f,  80 );
+    jump.before_land.set( -0.020f, 110 );
     jump.land       .set(  0.070f, 200 );
     jump.recover    .set(  0.000f, 700 );
     break;
@@ -267,8 +267,8 @@ bool RobotDog::initSimpleJump()
   case JumpProfile::BIG_JUMP:
     jump.crouch     .set(  0.095f, 500 );
     jump.push       .set( -0.050f, 150 );
-    jump.tuck       .set(  0.096f, 150 );
-    jump.before_land.set( -0.020f,  40 );
+    jump.tuck       .set(  0.096f, 100 );
+    jump.before_land.set( -0.020f, 140 );
     jump.land       .set(  0.070f, 300 );
     jump.recover    .set(  0.000f, 700 );
     break;
