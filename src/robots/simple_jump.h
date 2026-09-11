@@ -15,12 +15,12 @@ enum class SimpleJumpPhase : u8
   CROUCH,
   PUSH,
   TUCK,
+  BEFORE_LAND,
   LAND,
-  LAND2,
   RECOVER,
 
   // A short pause at stand_pos before the next repeated jump.
-  REPEAT_PAUSE,
+  //REPEAT_PAUSE,
 
   FAILED
 };
@@ -30,38 +30,33 @@ enum class SimpleJumpStage : u8
 {
   MOVING,
   WAITING_FOR_LEGS,
-  HOLDING
+  //HOLDING
 };
 
+struct SimpleJumpPhaseParams
+{
+  SimpleJumpPhase phase_type;
+  Real dz_m;   // all offsets are measured from stand_pos
+  u32 duration_ms;
+
+  bool use_fast_curve;
+  bool wait_legs_after_phase;
+
+  SimpleJumpPhaseParams( SimpleJumpPhase phase_type, Real dz_m, u32 duration_ms, bool use_fast_curve = false, bool wait_legs_after_phase = true );
+  void set( Real dz_m, u32 duration_ms );
+};
 
 struct SimpleJumpParams
 {
   // Normal foot standing point in the local coordinates of every leg.
   Vector3 stand_pos;
 
-  // All offsets are measured from stand_pos.
-  //
-  // For a coordinate system where -Z points downwards:
-  //
-  // crouch_dz > 0 — shorten the leg;
-  // push_dz   < 0 — extend the leg;
-  // tuck_dz   > 0 — tuck the leg;
-  // land_dz   < 0 — extend the leg slightly for landing.
-  // land2_dz  > 0 — tuck the leg again while landing.
-  Real crouch_dz_m;
-  Real push_dz_m;
-  Real tuck_dz_m;
-  Real land_dz_m;
-  Real land2_dz_m;
-
-  // Duration of the commanded trajectory.
-  // After this duration expires, the controller holds the exact endpoint and waits until every active leg has actually reached it.
-  u32 crouch_duration_ms;
-  u32 push_duration_ms;
-  u32 tuck_duration_ms;
-  u32 land_duration_ms;
-  u32 land2_duration_ms;
-  u32 recover_duration_ms;
+  SimpleJumpPhaseParams crouch;       // shorten the leg
+  SimpleJumpPhaseParams push;         // extend the leg
+  SimpleJumpPhaseParams tuck;         // tuck the leg
+  SimpleJumpPhaseParams before_land;  // extend the leg slightly for landing
+  SimpleJumpPhaseParams land;         // tuck the leg again while landing
+  SimpleJumpPhaseParams recover;
 
   // Maximum time to reach stand_pos before the first jump.
   u32 prepare_timeout_ms;
@@ -70,7 +65,7 @@ struct SimpleJumpParams
   u32 arrival_timeout_ms;
 
   // Pause at stand_pos before starting the next jump.
-  u32 repeat_pause_ms;
+  //u32 repeat_pause_ms;
 
   // A leg is considered to have reached the target when the current foot
   // position is no farther than this distance from it.

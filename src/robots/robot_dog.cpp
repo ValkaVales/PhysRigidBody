@@ -44,11 +44,37 @@ bool RobotDog::init()
   }
 
 #if 0
+  RobotDog_Leg::HipZeroCalibParams hp;
+  //hp.q1_at_mid_deg     = 15.0f;   // <- insert after the measuring pass
+  //hp.expected_span_deg = 150.0f;  // <- and this too
+
+  if ( !leg_fl.calibrateHipZero( hp ) )
+  {
+    DOG_LOG_ERR( "RobotDog::init(): hip zero calibration FAILED -- not moving anywhere" );
+    disarmAllLegs();
+    is_faulted = true;
+    return false;
+  }
+
   // One-time, on a stand, to remove expected_span_deg and the new addon:
   RobotDog_Leg::ShinZeroCalibParams p;
   p.expected_span_deg  = 0.0f;   // first, measuring run
   p.max_zero_shift_deg = 0.0f;
-  leg_fl.calibrateShinZero( p );
+
+  if ( !leg_fl.calibrateShinZero( p ) )
+  {
+    DOG_LOG_ERR( "RobotDog::init(): shin zero calibration FAILED -- not moving anywhere" );
+    disarmAllLegs();
+    is_faulted = true;
+    return false;
+  }
+#endif
+
+#if 0
+  // Free moving leg
+  RobotDog_Leg::FreeJogParams jog;
+  leg_fl.jogFree( jog );
+  return true;
 #endif
 
   // Standard start: slowly to the zero position, already in the tested coordinate system.
@@ -189,6 +215,13 @@ void RobotDog::updateController( Real dt )
   leg_rr.update( dt );
 }
 
+enum class JumpProfile
+{
+  SMALL_JUMP,
+  AVERAGE_JUMP,
+  BIG_JUMP
+};
+
 bool RobotDog::initSimpleJump()
 {
   DOG_LOG( "RobotDog::initSimpleJump()" );
@@ -196,21 +229,42 @@ bool RobotDog::initSimpleJump()
   SimpleJumpParams jump;
   jump.stand_pos = Vector3( 0.0f, 0.0f, -0.3f );
 
-  // Stronger motion: 110 mm from crouch to full extension.
-  jump.crouch_dz_m  =  0.075f;
-  jump.push_dz_m    = -0.030f;
-  jump.tuck_dz_m    =  0.065f;
-  jump.land_dz_m    = -0.020f;
+  JumpProfile jump_profile = JumpProfile::SMALL_JUMP;
+  //JumpProfile jump_profile = JumpProfile::AVERAGE_JUMP;
 
-  jump.crouch_duration_ms   = 500;//450;
-  jump.push_duration_ms     = 405;
-  jump.tuck_duration_ms     = 220;//220;
-  jump.land_duration_ms     = 280;//280;
-  jump.recover_duration_ms  = 700;// 450;
+  switch ( jump_profile )
+  {
+  case JumpProfile::SMALL_JUMP:
+    jump.crouch     .set(  0.075f, 500 );
+    jump.push       .set( -0.040f, 405 );
+    jump.tuck       .set(  0.065f, 220 );
+    jump.before_land.set(  0.020f, 300 );
+    jump.land       .set(  0.000f, 100 );
+    jump.recover    .set(  0.000f, 100 );
+    break;
+
+  case JumpProfile::AVERAGE_JUMP:
+    jump.crouch     .set(  0.095f, 500 );
+    jump.push       .set( -0.050f, 300 );
+    jump.tuck       .set(  0.070f,  30 );
+    jump.before_land.set( -0.020f,  30 );
+    jump.land       .set(  0.030f, 300 );
+    jump.recover    .set(  0.000f, 700 );
+    break;
+
+  case JumpProfile::BIG_JUMP:
+    jump.crouch     .set(  0.095f, 500 );
+    jump.push       .set( -0.050f, 150 );
+    jump.tuck       .set(  0.070f, 150 );
+    jump.before_land.set(  0.000f,  30 );
+    jump.land       .set(  0.010f, 300 );
+    jump.recover    .set(  0.000f, 700 );
+    break;
+  }
 
   jump.prepare_timeout_ms = 4000;
   jump.arrival_timeout_ms = 1600;
-  jump.repeat_pause_ms    = 300;
+  //jump.repeat_pause_ms    = 300;
   jump.target_tolerance_m = 0.006f;
 
   double time = myGlobalTime();

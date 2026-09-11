@@ -62,7 +62,7 @@ void RobotDog_Leg::initGoalPoints()
 {
   Real switch_to_dist = 5.0f;
 
-  goal_points.push_back( GoalPoint(   0, 0, -370, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint(   0, 0, -362, 10, switch_to_dist ) );
 
   goal_points.push_back( GoalPoint( 230, 0,   70, 10, switch_to_dist ) );
   goal_points.push_back( GoalPoint( 250, 0,   60, 10, switch_to_dist ) );

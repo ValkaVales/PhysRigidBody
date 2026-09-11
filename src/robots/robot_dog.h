@@ -27,10 +27,8 @@ struct RobotDogSetup
 };
 
 
-// Pure controller: gaits, IK, jumps. Knows NOTHING about the physics world
-// or the CAN bus - all of that is hidden behind LegActuators.
-// On PC it is owned by RobotDogSim (which also builds the simulated plant),
-// on stm32 it is created directly (see robot_dog_wiring_example.cpp).
+// Pure controller: gaits, IK, jumps. Knows NOTHING about the physics world or the CAN bus - all of that is hidden behind LegActuators.
+// On PC it is owned by RobotDogSim (which also builds the simulated plant), on stm32 it is created directly (see robot_dog_wiring_example.cpp).
 class RobotDog
 {
 private:
@@ -56,6 +54,7 @@ public:
 
   bool init();
 
+  RobotMovingMode movingMode() const { return moving_mode; }
   RobotDogConfig const& cfg() const { return config; }
 
   GaitGenerator      & gaitGenerator()       { return gait; }

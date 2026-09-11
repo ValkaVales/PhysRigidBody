@@ -3,30 +3,41 @@
 #include <zygo/math/common/scalar.h>
 
 
+SimpleJumpPhaseParams::SimpleJumpPhaseParams( SimpleJumpPhase phase_type, Real dz_m, u32 duration_ms, bool use_fast_curve, bool wait_legs_after_phase )
+  : phase_type  ( phase_type )
+  , dz_m        ( dz_m )
+  , duration_ms ( duration_ms )
+
+  , use_fast_curve        ( use_fast_curve )
+  , wait_legs_after_phase ( wait_legs_after_phase )
+{
+}
+
+void SimpleJumpPhaseParams::set( Real dz_m, u32 duration_ms )
+{
+  this->dz_m        = dz_m;
+  this->duration_ms = duration_ms;
+}
+
+
 SimpleJumpParams::SimpleJumpParams()
   : stand_pos            ( 0.0f, 0.0f, 0.0f )
 
   // Just default params!
   // use RobotDog::initSimpleJump()
-  , crouch_dz_m          (  0.055f )
-  , push_dz_m            ( -0.055f )
-  , tuck_dz_m            (  0.065f )
-  , land_dz_m            ( -0.020f )
-
-  , crouch_duration_ms   ( 450 )
-  , push_duration_ms     ( 220 )
-  , tuck_duration_ms     ( 220 )
-  , land_duration_ms     ( 180 )
-  , land2_duration_ms    ( 280 )
-  , recover_duration_ms  ( 450 )
+  , crouch          ( SimpleJumpPhase::CROUCH     ,  0.055f, 450 )
+  , push            ( SimpleJumpPhase::PUSH       , -0.055f, 220, true )
+  , tuck            ( SimpleJumpPhase::TUCK       ,  0.065f, 220, false, false )
+  , before_land     ( SimpleJumpPhase::BEFORE_LAND, -0.020f,  30, false, false )
+  , land            ( SimpleJumpPhase::LAND       ,  0.020f, 180 )
+  , recover         ( SimpleJumpPhase::RECOVER    ,  0.000f, 450 )
 
   , prepare_timeout_ms   ( 4000 )
   , arrival_timeout_ms   ( 1600 )
-  , repeat_pause_ms      ( 300 )
+  //, repeat_pause_ms      ( 300 )
   , target_tolerance_m   ( 0.006f )
 {
 }
-
 
 SimpleJumpController::SimpleJumpController(
     RobotDog_Leg& leg_fl
@@ -38,7 +49,6 @@ SimpleJumpController::SimpleJumpController(
 {
 }
 
-
 int SimpleJumpController::activeLegsCount() const
 {
   int count = 0;
@@ -49,7 +59,6 @@ int SimpleJumpController::activeLegsCount() const
 
   return count;
 }
-
 
 bool SimpleJumpController::moveAllActiveLegsTo( Vector3 const& target )
 {
@@ -212,6 +221,9 @@ void SimpleJumpController::startSimpleJumpPhase(
   u32 now_ms
 )
 {
+  if ( phase == SimpleJumpPhase::LAND )
+    int k = 0;
+
   simple_jump_phase           = phase;
   simple_jump_stage           = SimpleJumpStage::MOVING;
   simple_jump_phase_start_ms  = now_ms;
@@ -244,7 +256,7 @@ bool SimpleJumpController::updateWaitingForLegs(
          feedback_errors ) )
   {
     simple_jump_current_pos = simple_jump_segment_target;
-
+/*
     if ( next_phase == SimpleJumpPhase::REPEAT_PAUSE )
     {
       simple_jump_phase          = SimpleJumpPhase::REPEAT_PAUSE;
@@ -253,7 +265,7 @@ bool SimpleJumpController::updateWaitingForLegs(
       simple_jump_wait_start_ms  = now_ms;
       return true;
     }
-
+*/
     startSimpleJumpPhase( next_phase, next_target, now_ms );
     return true;
   }
@@ -365,12 +377,10 @@ bool SimpleJumpController::updateSimpleJump( double time )
   const u32 now_ms = static_cast<u32>( time * 1000.0 );
 
   Vector3 const stand_pos = simple_jump_params.stand_pos;
+  Vector3 next_phase_pos = stand_pos;
 
-  Vector3 crouch_pos  = stand_pos;    crouch_pos.z += simple_jump_params.crouch_dz_m;
-  Vector3 push_pos    = stand_pos;    push_pos  .z += simple_jump_params.push_dz_m;
-  Vector3 tuck_pos    = stand_pos;    tuck_pos  .z += simple_jump_params.tuck_dz_m;
-  Vector3 land_pos    = stand_pos;    land_pos  .z += simple_jump_params.land_dz_m;
-  Vector3 land2_pos   = stand_pos;    land2_pos .z += simple_jump_params.land2_dz_m;
+  SimpleJumpPhaseParams const* cur_phase  = nullptr;
+  SimpleJumpPhaseParams const* next_phase = nullptr;
 
   switch ( simple_jump_phase )
   {
@@ -381,62 +391,40 @@ bool SimpleJumpController::updateSimpleJump( double time )
       return false;
 
     case SimpleJumpPhase::PREPARE:
-      return updatePrepare( now_ms, crouch_pos );
+      next_phase = &simple_jump_params.crouch;
+      next_phase_pos.z += next_phase->dz_m;
+      return updatePrepare( now_ms, next_phase_pos );
 
     case SimpleJumpPhase::CROUCH:
-      return updateSimpleJumpSegment(
-        now_ms,
-        simple_jump_params.crouch_duration_ms,
-        SimpleJumpPhase::PUSH,
-        push_pos,
-        false
-      );
+      cur_phase  = &simple_jump_params.crouch;
+      next_phase = &simple_jump_params.push;
+      break;
 
     case SimpleJumpPhase::PUSH:
-      return updateSimpleJumpSegment(
-        now_ms,
-        simple_jump_params.push_duration_ms,
-        SimpleJumpPhase::TUCK,
-        tuck_pos,
-        true
-      );
+      cur_phase  = &simple_jump_params.push;
+      next_phase = &simple_jump_params.tuck;
+      break;
 
     case SimpleJumpPhase::TUCK:
-      return updateSimpleJumpSegment(
-        now_ms,
-        simple_jump_params.tuck_duration_ms,
-        SimpleJumpPhase::LAND,
-        land_pos,
-        false
-      );
+      cur_phase  = &simple_jump_params.tuck;
+      next_phase = &simple_jump_params.before_land;
+      break;
+
+    case SimpleJumpPhase::BEFORE_LAND:
+      cur_phase  = &simple_jump_params.before_land;
+      next_phase = &simple_jump_params.land;
+      break;
 
     case SimpleJumpPhase::LAND:
-      return updateSimpleJumpSegment(
-        now_ms,
-        simple_jump_params.land_duration_ms,
-        SimpleJumpPhase::LAND2,
-        land2_pos,
-        false
-      );
-
-    case SimpleJumpPhase::LAND2:
-      return updateSimpleJumpSegment(
-        now_ms,
-        simple_jump_params.land2_duration_ms,
-        SimpleJumpPhase::RECOVER,
-        stand_pos,
-        false
-      );
+      cur_phase  = &simple_jump_params.land;
+      next_phase = &simple_jump_params.recover;
+      break;
 
     case SimpleJumpPhase::RECOVER:
-      return updateSimpleJumpSegment(
-        now_ms,
-        simple_jump_params.recover_duration_ms,
-        SimpleJumpPhase::REPEAT_PAUSE,
-        stand_pos,
-        false
-      );
-
+      cur_phase  = &simple_jump_params.recover;
+      next_phase = &simple_jump_params.crouch; // repeat_pause??
+      break;
+/*
     case SimpleJumpPhase::REPEAT_PAUSE:
     {
       const u32 elapsed_ms = now_ms - simple_jump_phase_start_ms;
@@ -468,6 +456,19 @@ bool SimpleJumpController::updateSimpleJump( double time )
 
       return true;
     }
+*/
+  }
+
+  if ( cur_phase )
+  {
+    next_phase_pos.z += next_phase->dz_m;
+    return updateSimpleJumpSegment(
+      now_ms,
+      cur_phase->duration_ms,
+      next_phase->phase_type,
+      next_phase_pos,
+      cur_phase->use_fast_curve
+    );
   }
 
   return fail( "unknown jump phase" );
