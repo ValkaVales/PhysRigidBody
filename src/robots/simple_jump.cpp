@@ -99,12 +99,7 @@ bool SimpleJumpController::moveAllActiveLegsTo( Vector3 const& target )
   return true;
 }
 
-
-bool SimpleJumpController::allActiveLegsReached(
-  Vector3 const& target,
-  Real& max_distance_m,
-  int& feedback_errors
-)
+bool SimpleJumpController::allActiveLegsReached( Vector3 const& target, Real& max_distance_m, int& feedback_errors )
 {
   bool has_active_legs = false;
   bool all_reached = true;
@@ -137,7 +132,6 @@ bool SimpleJumpController::allActiveLegsReached(
 
   return has_active_legs && all_reached;
 }
-
 
 bool SimpleJumpController::startSimpleJump( SimpleJumpParams const& params, double time )
 {
@@ -177,7 +171,6 @@ bool SimpleJumpController::startSimpleJump( SimpleJumpParams const& params, doub
   return true;
 }
 
-
 Real SimpleJumpController::simpleJumpSmoothStep( Real t )
 {
   to01range( t );
@@ -190,7 +183,6 @@ Real SimpleJumpController::simpleJumpSmoothStep( Real t )
     - 15.0f * t3 * t
     +  6.0f * t3 * t * t;
 }
-
 
 Real SimpleJumpController::simpleJumpFastCurve( Real t )
 {
@@ -205,7 +197,6 @@ Real SimpleJumpController::simpleJumpFastCurve( Real t )
   //return REAL_ONE - one_minus_t * one_minus_t * one_minus_t;
 }
 
-
 void SimpleJumpController::startPrepare( u32 now_ms )
 {
   simple_jump_phase          = SimpleJumpPhase::PREPARE;
@@ -214,16 +205,12 @@ void SimpleJumpController::startPrepare( u32 now_ms )
   simple_jump_wait_start_ms  = now_ms;
 }
 
-
 void SimpleJumpController::startSimpleJumpPhase(
   SimpleJumpPhase phase,
   Vector3 const& target,
   u32 now_ms
 )
 {
-  if ( phase == SimpleJumpPhase::LAND )
-    int k = 0;
-
   simple_jump_phase           = phase;
   simple_jump_stage           = SimpleJumpStage::MOVING;
   simple_jump_phase_start_ms  = now_ms;
@@ -232,13 +219,11 @@ void SimpleJumpController::startSimpleJumpPhase(
   simple_jump_segment_target  = target;
 }
 
-
 void SimpleJumpController::startWaitingForLegs( u32 now_ms )
 {
   simple_jump_stage         = SimpleJumpStage::WAITING_FOR_LEGS;
   simple_jump_wait_start_ms = now_ms;
 }
-
 
 bool SimpleJumpController::updateWaitingForLegs(
   u32 now_ms,
@@ -250,10 +235,7 @@ bool SimpleJumpController::updateWaitingForLegs(
   Real max_distance_m = 0.0f;
   int feedback_errors = 0;
 
-  if ( allActiveLegsReached(
-         simple_jump_segment_target,
-         max_distance_m,
-         feedback_errors ) )
+  if ( allActiveLegsReached( simple_jump_segment_target, max_distance_m, feedback_errors ) )
   {
     simple_jump_current_pos = simple_jump_segment_target;
 /*

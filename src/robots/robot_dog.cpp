@@ -219,6 +219,7 @@ enum class JumpProfile
 {
   SMALL_JUMP,
   AVERAGE_JUMP,
+  AVERAGE2_JUMP,
   BIG_JUMP
 };
 
@@ -231,13 +232,15 @@ bool RobotDog::initSimpleJump()
 
   JumpProfile jump_profile = JumpProfile::SMALL_JUMP;
   //JumpProfile jump_profile = JumpProfile::AVERAGE_JUMP;
+  //JumpProfile jump_profile = JumpProfile::AVERAGE2_JUMP;
+  //JumpProfile jump_profile = JumpProfile::BIG_JUMP;
 
   switch ( jump_profile )
   {
   case JumpProfile::SMALL_JUMP:
-    jump.crouch     .set(  0.075f, 500 );
-    jump.push       .set( -0.040f, 405 );
-    jump.tuck       .set(  0.065f, 220 );
+    jump.crouch     .set(  0.095f, 500 );
+    jump.push       .set( -0.050f, 405 );
+    jump.tuck       .set(  0.070f, 220 );
     jump.before_land.set(  0.020f, 300 );
     jump.land       .set(  0.000f, 100 );
     jump.recover    .set(  0.000f, 100 );
@@ -246,18 +249,27 @@ bool RobotDog::initSimpleJump()
   case JumpProfile::AVERAGE_JUMP:
     jump.crouch     .set(  0.095f, 500 );
     jump.push       .set( -0.050f, 300 );
-    jump.tuck       .set(  0.070f,  30 );
-    jump.before_land.set( -0.020f,  30 );
-    jump.land       .set(  0.030f, 300 );
+    jump.tuck       .set(  0.080f,  50 );
+    jump.before_land.set( -0.020f,  10 );
+    jump.land       .set(  0.070f, 150 );
+    jump.recover    .set(  0.000f, 700 );
+    break;
+
+  case JumpProfile::AVERAGE2_JUMP:
+    jump.crouch     .set(  0.095f, 500 );
+    jump.push       .set( -0.050f, 200 );
+    jump.tuck       .set(  0.080f,  70 );
+    jump.before_land.set( -0.020f,  80 );
+    jump.land       .set(  0.070f, 200 );
     jump.recover    .set(  0.000f, 700 );
     break;
 
   case JumpProfile::BIG_JUMP:
     jump.crouch     .set(  0.095f, 500 );
     jump.push       .set( -0.050f, 150 );
-    jump.tuck       .set(  0.070f, 150 );
-    jump.before_land.set(  0.000f,  30 );
-    jump.land       .set(  0.010f, 300 );
+    jump.tuck       .set(  0.096f, 150 );
+    jump.before_land.set( -0.020f,  40 );
+    jump.land       .set(  0.070f, 300 );
     jump.recover    .set(  0.000f, 700 );
     break;
   }
