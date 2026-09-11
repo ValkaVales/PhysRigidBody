@@ -276,7 +276,6 @@ bool RobotDog::initSimpleJump()
 
   jump.prepare_timeout_ms = 4000;
   jump.arrival_timeout_ms = 1600;
-  //jump.repeat_pause_ms    = 300;
   jump.target_tolerance_m = 0.006f;
 
   double time = myGlobalTime();

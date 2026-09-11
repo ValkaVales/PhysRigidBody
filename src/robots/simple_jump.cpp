@@ -34,7 +34,6 @@ SimpleJumpParams::SimpleJumpParams()
 
   , prepare_timeout_ms   ( 4000 )
   , arrival_timeout_ms   ( 1600 )
-  //, repeat_pause_ms      ( 300 )
   , target_tolerance_m   ( 0.006f )
 {
 }
@@ -188,14 +187,10 @@ Real SimpleJumpController::simpleJumpFastCurve( Real t )
 {
   to01range( t );
 
+  // Accelerating takeoff curve: zero target velocity at the beginning and maximum extension velocity at the end of the segment.
   return t * t;
-
-  // Cubic ease-out. During PUSH the target runs ahead immediately, so the
-  // position controllers produce a strong extension effort from the start,
-  // then the target slows down near full extension.
-  //Real one_minus_t = REAL_ONE - t;
-  //return REAL_ONE - one_minus_t * one_minus_t * one_minus_t;
 }
+
 
 void SimpleJumpController::startPrepare( u32 now_ms )
 {
@@ -227,6 +222,7 @@ void SimpleJumpController::startWaitingForLegs( u32 now_ms )
 
 bool SimpleJumpController::updateWaitingForLegs(
   u32 now_ms,
+  u32 timeout_start_ms,
   u32 timeout_ms,
   SimpleJumpPhase next_phase,
   Vector3 const& next_target
@@ -238,21 +234,11 @@ bool SimpleJumpController::updateWaitingForLegs(
   if ( allActiveLegsReached( simple_jump_segment_target, max_distance_m, feedback_errors ) )
   {
     simple_jump_current_pos = simple_jump_segment_target;
-/*
-    if ( next_phase == SimpleJumpPhase::REPEAT_PAUSE )
-    {
-      simple_jump_phase          = SimpleJumpPhase::REPEAT_PAUSE;
-      simple_jump_stage          = SimpleJumpStage::HOLDING;
-      simple_jump_phase_start_ms = now_ms;
-      simple_jump_wait_start_ms  = now_ms;
-      return true;
-    }
-*/
     startSimpleJumpPhase( next_phase, next_target, now_ms );
     return true;
   }
 
-  if ( now_ms - simple_jump_wait_start_ms >= timeout_ms )
+  if ( now_ms - timeout_start_ms >= timeout_ms )
   {
     DOG_LOG_ERR(
       "SimpleJump timeout: phase %d, max foot error %.1f mm, feedback errors %d",
@@ -291,6 +277,7 @@ bool SimpleJumpController::updatePrepare(
 
   return updateWaitingForLegs(
     now_ms,
+    simple_jump_phase_start_ms,
     simple_jump_params.prepare_timeout_ms,
     SimpleJumpPhase::CROUCH,
     crouch_pos
@@ -300,19 +287,18 @@ bool SimpleJumpController::updatePrepare(
 
 bool SimpleJumpController::updateSimpleJumpSegment(
   u32 now_ms,
-  u32 duration_ms,
-  SimpleJumpPhase next_phase,
-  Vector3 const& next_target,
-  bool use_fast_curve,
-  bool wait_legs_after_phase
+  SimpleJumpPhaseParams const& cur_phase,
+  SimpleJumpPhaseParams const& next_phase,
+  Vector3 const& next_target
 )
 {
   if ( simple_jump_stage == SimpleJumpStage::WAITING_FOR_LEGS )
   {
     return updateWaitingForLegs(
       now_ms,
+      simple_jump_wait_start_ms,
       simple_jump_params.arrival_timeout_ms,
-      next_phase,
+      next_phase.phase_type,
       next_target
     );
   }
@@ -320,13 +306,13 @@ bool SimpleJumpController::updateSimpleJumpSegment(
   // This subtraction remains correct across u32 overflow.
   const u32 elapsed_ms = now_ms - simple_jump_phase_start_ms;
 
-  Real t = (duration_ms == 0)
+  Real t = (cur_phase.duration_ms == 0)
     ? REAL_ONE
-    : static_cast<Real>( elapsed_ms ) / static_cast<Real>( duration_ms );
+    : static_cast<Real>( elapsed_ms ) / static_cast<Real>( cur_phase.duration_ms );
 
   to01range( t );
 
-  Real trajectory_t = use_fast_curve
+  Real trajectory_t = cur_phase.use_fast_curve
       ? simpleJumpFastCurve ( t )
       : simpleJumpSmoothStep( t );
 
@@ -341,17 +327,17 @@ bool SimpleJumpController::updateSimpleJumpSegment(
 
   if ( ge( t, REAL_ONE ) )
   {
-    // Send the exact endpoint once, then stop advancing the trajectory and
-    // wait for the real/simulated legs to catch up.
+    // Send the exact endpoint once. Some phases then wait for the real/simulated
+    // legs to catch up; dynamic phases such as PUSH continue immediately.
     simple_jump_current_pos = simple_jump_segment_target;
 
     if ( !moveAllActiveLegsTo( simple_jump_segment_target ) )
       return fail( "could not command the exact phase endpoint" );
 
-    if ( wait_legs_after_phase )
+    if ( cur_phase.wait_legs_after_phase )
       startWaitingForLegs( now_ms );
     else
-      startSimpleJumpPhase( next_phase, next_target, now_ms );
+      startSimpleJumpPhase( next_phase.phase_type, next_target, now_ms );
   }
 
   return true;
@@ -408,41 +394,8 @@ bool SimpleJumpController::updateSimpleJump( double time )
 
     case SimpleJumpPhase::RECOVER:
       cur_phase  = &simple_jump_params.recover;
-      next_phase = &simple_jump_params.crouch; // repeat_pause??
+      next_phase = &simple_jump_params.crouch;
       break;
-/*
-    case SimpleJumpPhase::REPEAT_PAUSE:
-    {
-      const u32 elapsed_ms = now_ms - simple_jump_phase_start_ms;
-      if ( elapsed_ms < simple_jump_params.repeat_pause_ms )
-        return true;
-
-      // The body can still oscillate during the pause. Start the next cycle
-      // only while every active leg is again close to stand_pos.
-      Real max_distance_m = 0.0f;
-      int feedback_errors = 0;
-
-      if ( allActiveLegsReached( stand_pos, max_distance_m, feedback_errors ) )
-      {
-        startSimpleJumpPhase( SimpleJumpPhase::CROUCH, crouch_pos, now_ms );
-        return true;
-      }
-
-      if ( elapsed_ms >= simple_jump_params.repeat_pause_ms
-                       + simple_jump_params.arrival_timeout_ms )
-      {
-        DOG_LOG_ERR(
-          "SimpleJump repeat timeout: max foot error %.1f mm, feedback errors %d",
-          max_distance_m * 1000.0f,
-          feedback_errors
-        );
-
-        return fail( "legs moved away from stand_pos before the next jump" );
-      }
-
-      return true;
-    }
-*/
   }
 
   if ( cur_phase )
@@ -450,11 +403,9 @@ bool SimpleJumpController::updateSimpleJump( double time )
     next_phase_pos.z += next_phase->dz_m;
     return updateSimpleJumpSegment(
       now_ms,
-      cur_phase->duration_ms,
-      next_phase->phase_type,
-      next_phase_pos,
-      cur_phase->use_fast_curve,
-      cur_phase->wait_legs_after_phase
+      *cur_phase,
+      *next_phase,
+      next_phase_pos
     );
   }
 
@@ -474,6 +425,7 @@ void SimpleJumpController::abortSimpleJump()
 {
   // Keep holding the last target already stored in the motor controllers.
   simple_jump_phase = SimpleJumpPhase::IDLE;
+  simple_jump_stage = SimpleJumpStage::MOVING;
 }
 
 

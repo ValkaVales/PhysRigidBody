@@ -19,9 +19,6 @@ enum class SimpleJumpPhase : u8
   LAND,
   RECOVER,
 
-  // A short pause at stand_pos before the next repeated jump.
-  //REPEAT_PAUSE,
-
   FAILED
 };
 
@@ -29,8 +26,7 @@ enum class SimpleJumpPhase : u8
 enum class SimpleJumpStage : u8
 {
   MOVING,
-  WAITING_FOR_LEGS,
-  //HOLDING
+  WAITING_FOR_LEGS
 };
 
 struct SimpleJumpPhaseParams
@@ -63,9 +59,6 @@ struct SimpleJumpParams
 
   // Maximum additional waiting time after any trajectory has finished.
   u32 arrival_timeout_ms;
-
-  // Pause at stand_pos before starting the next jump.
-  //u32 repeat_pause_ms;
 
   // A leg is considered to have reached the target when the current foot
   // position is no farther than this distance from it.
@@ -143,15 +136,14 @@ private:
 
   bool updateSimpleJumpSegment(
     u32 now_ms,
-    u32 duration_ms,
-    SimpleJumpPhase next_phase,
-    Vector3 const& next_target,
-    bool use_fast_curve,
-    bool wait_legs_after_phase
+    SimpleJumpPhaseParams const& cur_phase,
+    SimpleJumpPhaseParams const& next_phase,
+    Vector3 const& next_target
   );
 
   bool updateWaitingForLegs(
     u32 now_ms,
+    u32 timeout_start_ms,
     u32 timeout_ms,
     SimpleJumpPhase next_phase,
     Vector3 const& next_target
