@@ -141,17 +141,21 @@
     <ClCompile Include="src\main\test_inertia_compare.cpp" />
     <ClCompile Include="src\main\world.cpp" />
     <ClCompile Include="src\robots\gait_generator.cpp" />
+    <ClCompile Include="src\robots\gait_generator_slope.cpp" />
+    <ClCompile Include="src\robots\gait_generator_touchdown.cpp" />
     <ClCompile Include="src\robots\leg_kinematics.cpp" />
     <ClCompile Include="src\robots\platform\dog_platform_pc.cpp" />
     <ClCompile Include="src\robots\platform\leg_actuators_sim.cpp" />
     <ClCompile Include="src\robots\platform\motor_joint_controller.cpp" />
     <ClCompile Include="src\robots\platform\robot_dog_leg_ex.cpp" />
     <ClCompile Include="src\robots\platform\robot_dog_sim.cpp" />
+    <ClCompile Include="src\robots\rl\robot_dog_env.cpp" />
     <ClCompile Include="src\robots\robot_dog.cpp" />
     <ClCompile Include="src\robots\robot_dog_config.cpp" />
     <ClCompile Include="src\robots\robot_dog_leg.cpp" />
     <ClCompile Include="src\robots\robot_dog_leg_goalpoints.cpp" />
     <ClCompile Include="src\robots\simple_jump.cpp" />
+    <ClCompile Include="src\robots\terrain_estimator.cpp" />
     <ClCompile Include="src\simple_robots_for_test\robot1_simple.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -164,10 +168,12 @@
     <ClInclude Include="src\robots\platform\leg_actuators_sim.h" />
     <ClInclude Include="src\robots\platform\motor_joint_controller.h" />
     <ClInclude Include="src\robots\platform\robot_dog_sim.h" />
+    <ClInclude Include="src\robots\rl\robot_dog_env.h" />
     <ClInclude Include="src\robots\robot_dog.h" />
     <ClInclude Include="src\robots\robot_dog_config.h" />
     <ClInclude Include="src\robots\robot_dog_leg.h" />
     <ClInclude Include="src\robots\simple_jump.h" />
+    <ClInclude Include="src\robots\terrain_estimator.h" />
     <ClInclude Include="src\simple_robots_for_test\robot1_simple.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

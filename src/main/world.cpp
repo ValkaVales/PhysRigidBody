@@ -29,15 +29,15 @@ World::World( double common_dt )
   //: terrain ( -2.0, -2.0, 0.10, 41, 41, 0.0 )
   , phys_world ( &terrain )
 
-  //, moving_mode ( RobotMovingMode::PHASE_BASED_PARAMETRIC )
+  , moving_mode ( RobotMovingMode::PHASE_BASED_PARAMETRIC )
   //, moving_mode ( RobotMovingMode::GOAL_POINTS )
-  , moving_mode ( RobotMovingMode::SIMPLE_JUMPING )
+  //, moving_mode ( RobotMovingMode::SIMPLE_JUMPING )
 
   , robot_dog_config()
   //, robot_dog_setup()
   //, robot1( &phys_world, robot_dog_config )
   //, robot1( robot_dog_setup, robot_dog_config, moving_mode )
-  , robot_sim( &phys_world, robot_dog_config, moving_mode )
+  , robot_sim( &phys_world, robot_dog_config, moving_mode, false )
 
   , params_energy_diagram          ( "Kinetic Energy"  , 1, Vector2(   10, 800 ), Vector2( 700, 200 ), 20.0, common_dt )
   , params_linear_momentum_diagram ( "Linear momentum" , 4, Vector2( 1200, 800 ), Vector2( 700, 200 ), 20.0, common_dt, true )

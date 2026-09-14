@@ -92,6 +92,10 @@ public:
 
   phys::JointLimits const& jointLimits() const { return limits; }
 
+  // The hinge this controller drives. Exposed for HingeJoint::motorTorque(): a locomotion reward has to penalize torque,
+  // and torque is the one quantity this class computes but never reports.
+  phys::HingeJoint const& hinge() const { return joint; }
+
   // Sign of the direction the servo is currently pushing.
   // Public because a transmission layer has to project the ACTUATOR speed onto the same direction - see setDriveSpeedRad().
   static Real driveDirection( Real error );

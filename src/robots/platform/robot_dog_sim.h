@@ -74,7 +74,7 @@ private:
   RobotDog* dog = nullptr; // created at the end of the ctor, after the plant is fully built
 
 public:
-  RobotDogSim( phys::PhysicsWorld* phys_world, RobotDogConfig const& config, RobotMovingMode moving_mode );
+  RobotDogSim( phys::PhysicsWorld* phys_world, RobotDogConfig const& config, RobotMovingMode moving_mode, bool add_object );
   ~RobotDogSim();
 
   RobotDogSim( RobotDogSim const& ) = delete;
@@ -88,6 +88,25 @@ public:
   void init()                      { dog->init(); }
   void updateController( Real dt ) { dog->updateController( dt ); }
 
+  // Controller-side episode reset.
+  // The physics half is PhysicsWorld::restoreState(); both are needed, neither covers the other.
+  void reset( double start_time_s = 0.0 );
+
+  // ----------------------------------------------------------------------------------------------------- Info for observation
+  phys::RigidBody const& trunk() const { return body; }
+
+  Vector3 const& bodyDesignCom() const { return body_design_com_m; }
+
+  RobotDog_Leg const& legOf( DogLegId leg_id ) const;
+
+  // Origin of the leg in the trunk's local (center-of-mass) frame, meters.
+  Vector3 legOriginLocal( DogLegId leg_id ) const;
+
+  // Current foot position in WORLD meters, via forward kinematics from the measured joint angles.
+  // Used to decide foot-ground contact without reaching into the solver's contact list.
+  bool footWorldPos( DogLegId leg_id, Vector3& out_world_m ) const;
+
+  // -----------------------------------------------------------------------------------------------------
   // overrided
   virtual void draw( phys::IPhysicsDrawer const& drawer, Real joints_axis_length ) const;
 

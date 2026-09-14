@@ -1,4 +1,5 @@
 #include "gait_generator.h"
+#include <cmath>
 #include <zygo/core/assert.h>
 #include <zygo/math/common/scalar.h>
 #include <math.h>
@@ -6,11 +7,62 @@
 
 GaitGenerator::GaitGenerator( DogGaitType type )
 {
+  reset( type );
+}
+
+void GaitGenerator::reset()
+{
+  reset( params.gait_type );
+}
+
+void GaitGenerator::reset( DogGaitType type )
+{
   params = makeGaitParams( type );
   transition_from_params = params;
 
   phase_addon_on_switch.fill( 0.0 );
   stance_hold_active.fill( false );
+
+  switch_start_time = 0.0;
+  switch_active     = false;
+
+  foot_contact.fill( false );
+  probe_z_m.fill( REAL_ZERO );
+  probe_latched.fill( false );
+  was_swing.fill( false );
+  stance_start_time.fill( -1.0 );
+  touch_z_m.fill( REAL_ZERO );
+}
+
+Real GaitGenerator::legPhase01( DogLegId leg_id, double global_time ) const
+{
+  GaitParams const p = getCurrentGeomParams( global_time );
+  return calcPhase( p, leg_id, global_time, getCurrentPhaseAddon( leg_id, global_time ) );
+}
+
+bool GaitGenerator::isLegSwinging( DogLegId leg_id, double global_time ) const
+{
+  GaitParams const p = getCurrentGeomParams( global_time );
+  Real const phase = calcPhase( p, leg_id, global_time, getCurrentPhaseAddon( leg_id, global_time ) );
+  return decodePhase( p, phase ).is_swing;
+}
+
+char const* GaitGenerator::gaitTypeName( DogGaitType type )
+{
+  switch ( type )
+  {
+  case DogGaitType::CRAWL1: return "crawl1";
+  case DogGaitType::CRAWL2: return "crawl2";
+  case DogGaitType::CRAWL3: return "crawl3";
+  case DogGaitType::CRAWL4: return "crawl4";
+  case DogGaitType::WALK1:  return "walk1";
+  case DogGaitType::WALK2:  return "walk2";
+  case DogGaitType::WALK3:  return "walk3";
+  case DogGaitType::WALK4:  return "walk4";
+  case DogGaitType::TROT:   return "trot";
+  case DogGaitType::GALLOP: return "gallop";
+  default:                  return "custom";
+  }
 }
 
 // Fields not mentioned in a preset keep the defaults from the GaitParams declaration.
@@ -654,7 +706,10 @@ Vector3 GaitGenerator::getFootTarget( DogLegId leg_id, double global_time, GaitC
   Vector3 body_shift = getBodyShift( global_time, cmd );
   result.x -= body_shift.x;
   result.y -= body_shift.y;
-  return result;
+
+  result = applySlope( leg_id, result );
+
+  return applyGroundProbe( leg_id, phase_info, global_time, result );
 }
 
 Vector3 GaitGenerator::applyStanceHold( DogLegId leg_id, GaitPhaseInfo const& phase_info, Vector3 const& raw_target, GaitCommand const& cmd ) const

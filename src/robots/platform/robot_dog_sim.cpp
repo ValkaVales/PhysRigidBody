@@ -120,7 +120,7 @@ LegActuatorsSim::Setup LegSimPlant::makeActuatorsSetup() const
 
 // ----------------------------------------------------------------- RobotDogSim
 
-RobotDogSim::RobotDogSim( phys::PhysicsWorld* phys_world, RobotDogConfig const& config, RobotMovingMode moving_mode )
+RobotDogSim::RobotDogSim( phys::PhysicsWorld* phys_world, RobotDogConfig const& config, RobotMovingMode moving_mode, bool add_object )
   : phys::ArticulatedBody( phys_world )
 
   , config ( config )
@@ -171,6 +171,50 @@ RobotDogSim::RobotDogSim( phys::PhysicsWorld* phys_world, RobotDogConfig const& 
   // and from then on localPointToWorld() expects points measured from the COM, not from the (0,0,0) the geometry was authored around.
   // Nothing has moved the assembly yet, so centerOfMassPos() here is exactly that design-frame offset.
   body_design_com_m = body.centerOfMassPos();
+
+  if ( add_object )
+  {
+    // Register with the world right here, instead of leaving it to the caller.
+    phys_world->addObject( *this );
+  }
+}
+
+void RobotDogSim::reset( double start_time_s )
+{
+  dog->reset( start_time_s );
+  dog->init();
+}
+
+Vector3 RobotDogSim::legOriginLocal( DogLegId leg_id ) const
+{
+  // Same two corrections as drawLegGoalPoints():
+  // leg origins are DESIGN-frame millimeters, while localPointToWorld() wants meters measured from the trunk center of mass.
+  return legOf( leg_id ).legOriginBodyMm() / MILLIMETERS_IN_METER - body_design_com_m;
+}
+
+bool RobotDogSim::footWorldPos( DogLegId leg_id, Vector3& out_world_m ) const
+{
+  phys::JointAngles q;
+
+  if ( !const_cast<RobotDog_Leg&>( legOf( leg_id ) ).motors().readJointAnglesRad( q ) )
+    return false;
+
+  Vector3 const foot_leg_local = legOf( leg_id ).kinematics().forward( q );
+
+  out_world_m = body.localPointToWorld( legOriginLocal( leg_id ) + foot_leg_local );
+
+  return true;
+}
+
+RobotDog_Leg const& RobotDogSim::legOf( DogLegId leg_id ) const
+{
+  switch ( leg_id )
+  {
+  case DogLegId::FrontLeft:  return dog->legFL();
+  case DogLegId::FrontRight: return dog->legFR();
+  case DogLegId::RearLeft:   return dog->legRL();
+  default:                   return dog->legRR();
+  }
 }
 
 RobotDogSim::~RobotDogSim()
@@ -189,14 +233,13 @@ void RobotDogSim::drawLegGoalPoints( RobotDog_Leg const& leg ) const
 {
   // Two separate corrections live in these two lines.
   //
-  // 1. Goal points are in the LEG ORIGIN frame - the same frame LegKinematics::forward()
-  //    returns, and forward() already adds hip_offset itself (px = hip_offset.x + x_plane).
+  // 1. Goal points are in the LEG ORIGIN frame - the same frame LegKinematics::forward() returns,
+  //    and forward() already adds hip_offset itself (px = hip_offset.x + x_plane).
   // Adding hip_offset here as well counted it twice and drew every point 60 mm off.
   //
-  // 2. leg_origin_body_mm is a DESIGN-frame coordinate, but localPointToWorld() expects a
-  //    point measured from the body center of mass, which the engine moved to the local
-  //    origin when it built the trunk. Without the subtraction every point was drawn
-  //    body_design_com_m (~400 mm up) away from the leg.
+  // 2. leg_origin_body_mm is a DESIGN-frame coordinate, but localPointToWorld() expects a point measured from the body center of mass,
+  //    which the engine moved to the local origin when it built the trunk.
+  //    Without the subtraction every point was drawn body_design_com_m (~400 mm up) away from the leg.
   Vector3 const p0       = leg.legOriginBodyMm() / MILLIMETERS_IN_METER - body_design_com_m;
   Vector3 const p0_world = body.localPointToWorld( p0 );
 
