@@ -102,6 +102,8 @@ struct RobotDogEnvConfig
   int  physics_steps_per_control;
   Real episode_time_s;
 
+  phys::SolverType solver_type;
+
   // Solver cost, and the single biggest lever on how long a training run takes - but cutting it
   // is not free, and the price is joint tremble.
   //

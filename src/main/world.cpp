@@ -69,9 +69,12 @@ World::World( double common_dt )
   robot_sim.init();
 
   phys_world.setGravity( Vector3( 0, 0, -9.81 ) );
-  phys_world.settings.step.substeps = 5;
-  phys_world.settings.step.max_velocity_iterations = 250;
-  phys_world.settings.step.position_iterations = 10;
+  phys_world.settings.step.substeps = 2;
+  phys_world.settings.step.max_velocity_iterations = 5;
+  phys_world.settings.step.position_iterations = 1;
+
+  phys_world.settings.step.solver = phys::SolverType::REDUCED_COORDINATES;
+  //phys_world.settings.step.solver = phys::SolverType::SEQUENTIAL_IMPULSES;
 
   //phys_world.settings.joints.position_solver_activation_error = 1e-5;
   //phys_world.settings.joints.max_position_linear_correction   = 1e-2;

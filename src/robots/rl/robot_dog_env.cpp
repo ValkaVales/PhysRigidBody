@@ -51,6 +51,8 @@ RobotDogEnvConfig::RobotDogEnvConfig()
   , physics_steps_per_control ( 5 )   // -> a 50 Hz policy
   , episode_time_s            ( (Real)60.0 ) // 3000 control steps: 20 s is too short to tell
                                             // "holds up" from "has not fallen yet"
+
+  , solver_type               ( phys::SolverType::SEQUENTIAL_IMPULSES )
   , solver_substeps           ( 5 )
   , solver_velocity_iterations( 30 )
   , gait                      ( DogGaitType::WALK1 )
@@ -192,6 +194,7 @@ void RobotDogEnv::buildWorld()
   world->setFrictionMu( (double)( ( config.friction_min + config.friction_max ) * REAL_HALF ) );
   world->setSubsteps( config.solver_substeps );
   world->setVelocityIterations( config.solver_velocity_iterations );
+  world->setSolverType( config.solver_type );
 
   dog.reset( new RobotDogSim( world.get(), dog_config, config.moving_mode, true ) );
   dog->init();
