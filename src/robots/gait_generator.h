@@ -60,6 +60,16 @@ struct GaitParams
   Real swing_peak_pos           = 0.75f; // 0.5 = mid-step, 0.65..0.75 = maximum shifted forward
   Real swing_front_arrive_phase = 0.8f;  // when in time the foot has already reached x_front
 
+  // 0 = the original swing profile,
+  // 1 = a profile whose horizontal velocity matches stance at both ends of the swing (cubic Hermite with end slopes -(1-duty)/duty).
+  //
+  // The reasoning was sound - stance drags the foot back at a constant speed while the original swing parks it at the front,
+  // so touchdown has a velocity STEP in the commanded trajectory - but MEASURED IT DOES NOT HELP.
+  // Commanded jitter was unchanged (17.16 -> 17.21 rad/s^2) and the tracked result got worse (17.1 -> 20.3 at the accurate solver settings).
+  // 
+  // The tremble comes from somewhere else. Kept, off by default, so the experiment does not have to be redone.
+  Real swing_velocity_match = 0.0f;
+
   Real step_height   = 0.07f; // m
   Real step_length_x = 0.0f;  // m
   Real step_length_y = 0.0f;  // m

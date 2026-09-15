@@ -102,25 +102,27 @@ struct RobotDogEnvConfig
   int  physics_steps_per_control;
   Real episode_time_s;
 
-  // Solver cost, and the single biggest lever on how long a training run takes.
+  // Solver cost, and the single biggest lever on how long a training run takes - but cutting it
+  // is not free, and the price is joint tremble.
   //
-  // Measured on this robot, 20 s of walking on difficulty 0.4 terrain, single thread:
+  // Measured as the RMS angular acceleration of a knee while walking (rad/s^2), commanded
+  // trajectory vs what the joint actually did:
   //
-  //     substeps  vel.iters  dt      speed        result
-  //        5         30      2 ms     2.0x rt     the library default
-  //        3         30      2 ms     3.3x rt
-  //        2         30      2 ms     4.8x rt
-  //        5         12      2 ms     4.3x rt     FELL
-  //        2         12      2 ms    10.5x rt     FELL
-  //        3         25      4 ms     ~5x rt      the default below
-  //        2         20      4 ms    13.6x rt
+  //     substeps  iters  dt      commanded  actual   speed
+  //        3        25   4 ms      17.2      28.3    7.5x rt
+  //        5        30   4 ms      17.2      20.7    3.9x rt
+  //        5        30   2 ms      19.0      17.1    1.9x rt   <- the library defaults
   //
-  // Velocity iterations matter far more than substeps: every configuration with 12 iterations
-  // fell over, at any substep count. Cut substeps to buy speed, not iterations.
+  // At 5/30 and 2 ms the actual motion is SMOOTHER than the command - the leg's own inertia
+  // filters it. At 3/25 the servo adds 65% on top of the command instead: that is the tremble.
   //
-  // A policy trained at one fidelity and run at another is not the same controller, so evaluate
-  // at the settings you intend to deploy at - or at the library defaults, which are the closest
-  // thing to ground truth here.
+  // Standing still there is no tremble at ANY of these settings, so this is not the solver
+  // chattering on contacts; it is the position servo failing to track a moving target within the
+  // iterations it is given.
+  //
+  // The default below is the middle row: full iterations, 4 ms. Training runs 4x faster than at
+  // 2 ms and the tracking error is small. Watch and evaluate at 2 ms (the viewer does), and
+  // remember that a policy trained at one fidelity is not the same controller at another.
   int  solver_substeps;
   int  solver_velocity_iterations;
 

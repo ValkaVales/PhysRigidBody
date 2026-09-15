@@ -51,8 +51,8 @@ RobotDogEnvConfig::RobotDogEnvConfig()
   , physics_steps_per_control ( 5 )   // -> a 50 Hz policy
   , episode_time_s            ( (Real)60.0 ) // 3000 control steps: 20 s is too short to tell
                                             // "holds up" from "has not fallen yet"
-  , solver_substeps           ( 3 )
-  , solver_velocity_iterations( 25 )
+  , solver_substeps           ( 5 )
+  , solver_velocity_iterations( 30 )
   , gait                      ( DogGaitType::WALK1 )
   , moving_mode               ( RobotMovingMode::PHASE_BASED_PARAMETRIC )
   , action_scale_rad          ( (Real)0.15 )

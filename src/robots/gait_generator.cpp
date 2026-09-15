@@ -260,6 +260,7 @@ GaitParams GaitGenerator::blendGaitParams(
 
   r.swing_peak_pos           = lerpNumber( a.swing_peak_pos,           b.swing_peak_pos,           t );
   r.swing_front_arrive_phase = lerpNumber( a.swing_front_arrive_phase, b.swing_front_arrive_phase, t );
+  r.swing_velocity_match     = lerpNumber( a.swing_velocity_match,     b.swing_velocity_match,     t );
 
   r.step_height   = lerpNumber( a.step_height,   b.step_height,   t );
   r.step_length_x = lerpNumber( a.step_length_x, b.step_length_x, t );
@@ -568,6 +569,22 @@ Vector3 GaitGenerator::evalSwing( GaitParams const& p, DogLegId leg_id, Real loc
 
   Real t  = local_phase;
   Real sx = swingXProgress01( t, p.swing_front_arrive_phase );
+
+  if ( p.swing_velocity_match > REAL_ZERO )
+  {
+    // Cubic Hermite from 0 to 1 with both end slopes equal to the stance slope, expressed in units of swing-local phase:
+    //     m = v_stance * T_swing / step = -(1 - duty) / duty
+    // - independent of step length and period, which is why it needs no extra tuning.
+    // The curve starts by going slightly NEGATIVE: right after lift-off the foot keeps moving backwards for a moment, exactly as it was moving on the ground.
+    const Real m = -(REAL_ONE - p.duty_factor) / p.duty_factor;
+
+    const Real t2 = t * t;
+    const Real t3 = t2 * t;
+
+    const Real hermite = (-2*t3 + 3*t2) + m * (2*t3 - 3*t2 + t);
+
+    sx = lerpNumber( sx, hermite, p.swing_velocity_match );
+  }
 
   Real step_x = p.step_length_x;
   Real step_y = p.step_length_y;
