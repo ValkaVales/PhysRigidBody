@@ -139,6 +139,14 @@ private:
   mutable std::array<Real  , LEGS_COUNT>  probe_z_m         { { 0, 0, 0, 0 } };    // extra downward reach, <= 0
   mutable std::array<bool  , LEGS_COUNT>  probe_latched     { { false, false, false, false } }; // contact seen this stance
   mutable std::array<bool  , LEGS_COUNT>  was_swing         { { false, false, false, false } };
+
+  // ---- extra stance width, commanded from outside (see setStanceWidthOffset)
+  Real stance_width_command_m = 0.0f;                                                              // m per side, + wider
+  mutable std::array<Real  , LEGS_COUNT>  stance_width_leg_m   { { 0.0f, 0.0f, 0.0f, 0.0f } };      // what each leg has now
+  mutable std::array<Real  , LEGS_COUNT>  stance_width_from_m  { { 0.0f, 0.0f, 0.0f, 0.0f } };      // what it stood with at lift-off
+  mutable std::array<bool  , LEGS_COUNT>  stance_width_swing   { { false, false, false, false } };
+  mutable std::array<double, LEGS_COUNT>  stance_width_time    { { -1.0, -1.0, -1.0, -1.0 } };      // last update, < 0 = none yet
+  Real stance_width_max_speed_m_s = 0.3f;
   mutable std::array<double, LEGS_COUNT>  stance_start_time { { -1, -1, -1, -1 } }; // < 0 = no history yet
   mutable std::array<Real  , LEGS_COUNT>  touch_z_m         { { 0, 0, 0, 0 } };       // planned z at the moment of early touchdown
 
@@ -194,6 +202,16 @@ public:
   void setSlopeAdaptation( SlopeAdaptationParams const& p ) { slope = p; }
   SlopeAdaptationParams const& slopeAdaptation() const { return slope; }
   SlopeAdaptationParams      & slopeAdaptation()       { return slope; }
+
+  // Extra stance width, metres PER SIDE on top of GaitParams: + wider, - narrower. Zero leaves the gait exactly as it is.
+  //
+  // Only a leg in SWING follows a change: it moves over during the swing and lands at the new width. A foot on the ground keeps the width
+  // it landed with, so changing the command never drags a supporting foot sideways - the support widens step by step.
+  // The sideways speed of a swinging foot is limited (stance_width_max_speed_m_s), so a command that jumps just before touchdown
+  // cannot fling the foot. Meant for a learned policy: it decides WHEN the feet should go wider, the gait itself stays untouched.
+  void setStanceWidthOffset( Real metres_per_side ) { stance_width_command_m = metres_per_side; }
+  Real stanceWidthOffset() const { return stance_width_command_m; }
+  Real legStanceWidthOffset( DogLegId leg_id ) const { return stance_width_leg_m[ static_cast<int>( leg_id ) ]; }
 
   // Leg pivots in the body frame, metres, indexed by DogLegId.
   // Required for the body-attitude part of the slope adaptation (a rotation about the body centre moves each leg's origin too).
@@ -260,6 +278,7 @@ private:
   Vector3 applyStanceHold( DogLegId leg_id, GaitPhaseInfo const& phase_info, Vector3 const& raw_target, GaitCommand const& cmd ) const;
 
   Vector3 applySlope( DogLegId leg_id, Vector3 const& target ) const;
+  Real    updateStanceWidth( DogLegId leg_id, GaitPhaseInfo const& phase_info, double global_time ) const;
   Vector3 applyGroundProbe( DogLegId leg_id, GaitPhaseInfo const& phase_info, double global_time, Vector3 const& target ) const;
 
 

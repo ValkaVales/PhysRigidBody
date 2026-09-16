@@ -31,7 +31,7 @@ RobotDog::~RobotDog()
 
 bool RobotDog::init()
 {
-  DOG_LOG( "RobotDog::init()" );
+  //DOG_LOG( "RobotDog::init()" );
 
   // The gait needs the leg pivots to rotate foot targets about the body centre (slope adaptation).
   // Origins are DESIGN-frame millimetres; the gait works in metres about the same origin,
@@ -223,7 +223,7 @@ bool RobotDog::moveFootWithOffsets( RobotDog_Leg& leg, Vector3 const& target_loc
     return true;
 
   phys::JointAngles q;
-  if ( !leg.calcJointAnglesForFootTarget( target_local_pos_m, q ) )
+  if ( !leg.calcJointAnglesForReachableFootTarget( target_local_pos_m, q ) )
     return false;
 
   Real const* off = joint_offsets_rad + leg_index * JOINTS_IN_ONE_LEG;
@@ -280,10 +280,11 @@ void RobotDog::updateController( Real dt )
 
     if ( !has_joint_offsets )
     {
-      if ( !leg_fl.moveFootTo( p_fl ) ) commands_ok = false;
-      if ( !leg_fr.moveFootTo( p_fr ) ) commands_ok = false;
-      if ( !leg_rl.moveFootTo( p_rl ) ) commands_ok = false;
-      if ( !leg_rr.moveFootTo( p_rr ) ) commands_ok = false;
+      // Reachable variant: a gait target beyond the leg's reach stretches the leg instead of disarming the robot.
+      if ( !leg_fl.moveFootToReachable( p_fl ) ) commands_ok = false;
+      if ( !leg_fr.moveFootToReachable( p_fr ) ) commands_ok = false;
+      if ( !leg_rl.moveFootToReachable( p_rl ) ) commands_ok = false;
+      if ( !leg_rr.moveFootToReachable( p_rr ) ) commands_ok = false;
     } else
     {
       if ( !moveFootWithOffsets( leg_fl, p_fl, 0 ) ) commands_ok = false;

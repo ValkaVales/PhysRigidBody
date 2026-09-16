@@ -59,7 +59,7 @@ RobotDog_Leg::RobotDog_Leg( LegActuators::Setup const& actuators_setup, RobotDog
 
 bool RobotDog_Leg::init()
 {
-  DOG_LOG( "RobotDog_Leg::init()" );
+  //DOG_LOG( "RobotDog_Leg::init()" );
 
   if ( !actuators.init() )
   {

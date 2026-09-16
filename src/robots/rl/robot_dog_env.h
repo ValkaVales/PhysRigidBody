@@ -23,9 +23,9 @@
 //   [ 6.. 8]  commanded velocity (vx, vy, yaw_rate)
 //   [ 9..20]  joint angles, FL/FR/RL/RR x (q0,q1,q2)    - from the actuator encoders
 //   [21..32]  joint velocities
-//   [33..44]  the previous action
-//   [45..46]  sin, cos of the gait phase
-//   [47..50]  foot contact flags
+//   [33..45]  the previous action (all 13)
+//   [46..47]  sin, cos of the gait phase
+//   [48..51]  foot contact flags
 //
 // Deliberately ABSENT: the trunk's linear velocity. It is available in the simulator and it makes
 // training easier, and that is exactly the trap - the real robot has no sensor that measures it.
@@ -40,9 +40,29 @@
 // A policy trained on perfect contacts leans on them; one trained on flaky contacts learns to
 // treat them as a hint.
 //
-// ACTION (12 values, each in [-1, 1])
+// ACTION (13 values, each in [-1, 1])
 //
-// Scaled by action_scale_rad and added to the IK result, then clamped to the joint limits.
+// [0..11]  joint residuals: scaled by action_scale_rad and added to the IK result, then clamped to the joint limits.
+// [12]     stance width: stance_width_base_m + action * stance_width_scale_m, handed to GaitGenerator::setStanceWidthOffset() -
+//          metres per side, + wider. A foot on the ground keeps its width; only swinging legs move over, so the width changes step by step.
+//          With the defaults the policy starts at +30 mm and may go anywhere between -20 mm and +80 mm.
+//
+// Why a separate width action when the abduction residuals can already put a foot ~42 mm further out: measured, they barely do.
+// A policy trained for 5 robot-hours used them for ~9 mm on average and hit their limit 5.5% of the time - holding a constant offset
+// through a whole stance is hard to discover with independent per-step exploration noise, and a residual on a STANCE abduction joint
+// shifts the trunk rather than widening the support. One scalar that acts only on swing legs and persists through stance by itself
+// is a much easier thing to learn.
+//
+// WHY A BASE WIDTH AS WELL. Measured, WALK1 without a policy (MIXED 0.4, 30 episodes; flat: 4 minute-long episodes):
+//
+//   extra width per side     0 mm      20 mm     30 mm     50 mm
+//   falls on MIXED 0.4       29/30     18/30     17/30     12/30
+//   mean time to fall        26.5 s    38.8 s    42.1 s    47.8 s
+//   trunk roll RMS on flat   0.20 deg  0.25 deg  0.34 deg  0.44 deg   (peak 0.8 / 0.9 / 1.2 / 1.4 deg)
+//
+// Almost all falls of the narrow gait are sideways. 30 mm takes most of the gain for a modest increase in rocking on flat ground;
+// the rest - wider on rough ground, back to narrow where it pays - is left to the policy. The base applies with the residual switched
+// off too: the baseline a policy has to beat is the gait at its base width. The hand-written gait itself (GaitParams) is untouched.
 
 #include <zygo/ai/rl/environment.h>
 #include <zygo/physics/terrain/terrain_generator.h>
@@ -59,8 +79,9 @@ namespace dogrl {
 
 using namespace zygo;
 
-const int OBS_SIZE    = 51;
-const int ACTION_SIZE = 12;
+const int OBS_SIZE    = 52;
+const int ACTION_SIZE = 13;              // JOINTS_COUNT joint residuals + the stance width
+const int STANCE_WIDTH_ACTION = JOINTS_COUNT;
 
 
 struct RewardWeights
@@ -132,6 +153,8 @@ struct RobotDogEnvConfig
   RobotMovingMode moving_mode;
 
   Real action_scale_rad;    // 0.15 rad of authority per joint
+  Real stance_width_base_m; // 0.03 m per side added to the gait always, with or without the policy (see WHY A BASE WIDTH above)
+  Real stance_width_scale_m;// 0.05 m per side at action +-1, around the base; 0 disables the width action (it stays in the action vector, but does nothing)
   int  action_delay_steps;  // control steps of latency between decision and actuation
 
   GaitCommand command;      // what the robot is asked to do
@@ -154,9 +177,19 @@ struct RobotDogEnvConfig
   Real slope_filter_tau_s;  // exponential smoothing of the slope fed to the gait
 
   // --- termination ---
-  Real min_body_height_m;   // above the ground directly beneath the trunk
-  Real max_tilt_cos;        // terminate when the trunk's up axis falls below this
+  //
+  // A fall is the TRUNK meeting the ground, or the trunk lying at a steep angle to the ground it stands on.
+  //
+  // The old test - center of mass at least 15 cm above the ground straight below it, trunk up axis within 60 deg of WORLD vertical -
+  // ended episodes of a robot that had not fallen at all: walking off the flat spawn disc onto a downhill slope, the rear legs still
+  // on the disc and the front ones already down the slope, the trunk pitches forward with the ground, and "60 deg from vertical"
+  // or "15 cm above the point below" say nothing about that. Measured on SLOPE_DOWN with the bare gait, 12 episodes at 12-30 deg:
+  // every one ended right at the disc edge (x = 0.3-0.6 m) - by height, by tilt, or by the IK fault fixed in RobotDog_Leg.
+  Real min_trunk_clearance_m; // the lowest point of the trunk (its plate or a shoulder motor housing) above the ground beneath THAT point.
+                              // 0 = actually touching. The engine has no trunk collision, so a trunk going INTO the ground has to end the episode.
+  Real max_tilt_cos;          // the trunk's up axis vs the normal of the ground under the four hips (0.5 = 60 deg)
 
+  //
   RewardWeights reward;
 
   RobotDogEnvConfig();
@@ -201,7 +234,10 @@ struct RobotDogEnvInfo
   Real torque_sq_sum;
   Real distance_travelled;
   int  contacts_count;
+  Real trunk_clearance;      // m, see RobotDogEnvConfig::min_trunk_clearance_m
+  Real ground_tilt_cos;      // trunk up axis vs the ground under the hips
   bool fell;
+  char const* termination_reason; // nullptr while running; "trunk on the ground", "tilted over", "controller fault"
 
   RobotDogEnvInfo();
 };
@@ -268,6 +304,7 @@ public:
   RobotDogSim&        robot       () { return *dog; }
 
   RobotDogEnvInfo const& info() const { return last_info; }
+  char const* lastTerminationReason() const { return last_termination_reason; } // why the last episode that FELL ended; nullptr if none has
 
   int  stepInEpisode() const { return step_in_episode; }
   int  maxStepsInEpisode() const;
@@ -308,6 +345,9 @@ private:
   void fillObservation( Real* out_obs );
 
   Real groundHeightUnderTrunk() const;
+  void measureTrunkAgainstGround( Real& out_clearance, Real& out_ground_tilt_cos ) const;
+
+  char const* last_termination_reason = nullptr; // survives the reset, for a viewer
   void updateContactFlags();
 
   Real computeReward( Real const* action, bool terminated );

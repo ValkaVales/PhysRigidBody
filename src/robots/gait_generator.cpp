@@ -30,6 +30,12 @@ void GaitGenerator::reset( DogGaitType type )
   probe_z_m.fill( REAL_ZERO );
   probe_latched.fill( false );
   was_swing.fill( false );
+
+  stance_width_command_m = REAL_ZERO;
+  stance_width_leg_m .fill( REAL_ZERO );
+  stance_width_from_m.fill( REAL_ZERO );
+  stance_width_swing .fill( false );
+  stance_width_time  .fill( -1.0 );
   stance_start_time.fill( -1.0 );
   touch_z_m.fill( REAL_ZERO );
 }
@@ -718,6 +724,13 @@ Vector3 GaitGenerator::getFootTarget( DogLegId leg_id, double global_time, GaitC
   Vector3 raw_target = evalFootTargetByPhaseInfo( geom_params, leg_id, phase_info, cmd );
   Vector3 result = applyStanceHold( leg_id, phase_info, raw_target, cmd );
 
+  // Extra stance width. "Outward" is -y for the left legs and +y for the right ones (the foot-target frame has +y to the right),
+  // i.e. the opposite of the sign GaitParams::lateral_offset uses.
+  {
+    const bool left = ( leg_id == DogLegId::FrontLeft || leg_id == DogLegId::RearLeft );
+    result.y += ( left ? -REAL_ONE : REAL_ONE ) * updateStanceWidth( leg_id, phase_info, global_time );
+  }
+
   // The body shift is the same for all legs.
   // The supporting feet are on the ground, so shifting the target in the body frame physically moves the body itself in the desired direction.
   Vector3 body_shift = getBodyShift( global_time, cmd );
@@ -727,6 +740,49 @@ Vector3 GaitGenerator::getFootTarget( DogLegId leg_id, double global_time, GaitC
   result = applySlope( leg_id, result );
 
   return applyGroundProbe( leg_id, phase_info, global_time, result );
+}
+
+Real GaitGenerator::updateStanceWidth( DogLegId leg_id, GaitPhaseInfo const& phase_info, double global_time ) const
+{
+  const int i = static_cast<int>( leg_id );
+
+  if ( !phase_info.is_swing )
+  {
+    // On the ground: hold the width the foot landed with, whatever the command is doing.
+    stance_width_swing[i] = false;
+    stance_width_time [i] = global_time;
+    return stance_width_leg_m[i];
+  }
+
+  if ( !stance_width_swing[i] )
+  {
+    stance_width_swing [i] = true;
+    stance_width_from_m[i] = stance_width_leg_m[i]; // lift-off
+  }
+
+  // Ease from the lift-off width to the command over the swing, so the foot arrives exactly at touchdown...
+  Real s = phase_info.local_phase;
+  if ( s < REAL_ZERO ) s = REAL_ZERO;
+  if ( s > REAL_ONE  ) s = REAL_ONE;
+  s = s * s * ( (Real)3 - (Real)2 * s );
+
+  const Real wanted = stance_width_from_m[i] + ( stance_width_command_m - stance_width_from_m[i] ) * s;
+
+  // ...but never faster than the limit. Idempotent within one tick: the same global_time gives dt = 0.
+  double dt = ( stance_width_time[i] >= 0.0 ) ? ( global_time - stance_width_time[i] ) : 0.0;
+  if ( dt < 0.0 )
+    dt = 0.0;
+
+  const Real max_step = stance_width_max_speed_m_s * (Real)dt;
+  Real delta = wanted - stance_width_leg_m[i];
+
+  if ( delta >  max_step ) delta =  max_step;
+  if ( delta < -max_step ) delta = -max_step;
+
+  stance_width_leg_m[i] += delta;
+  stance_width_time [i]  = global_time;
+
+  return stance_width_leg_m[i];
 }
 
 Vector3 GaitGenerator::applyStanceHold( DogLegId leg_id, GaitPhaseInfo const& phase_info, Vector3 const& raw_target, GaitCommand const& cmd ) const

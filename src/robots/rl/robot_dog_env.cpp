@@ -58,6 +58,8 @@ RobotDogEnvConfig::RobotDogEnvConfig()
   , gait                      ( DogGaitType::WALK1 )
   , moving_mode               ( RobotMovingMode::PHASE_BASED_PARAMETRIC )
   , action_scale_rad          ( (Real)0.15 )
+  , stance_width_base_m       ( (Real)0.03 )
+  , stance_width_scale_m      ( (Real)0.05 )
   , action_delay_steps        ( 1 )
   , terrain_size_m            ( (Real)24.0 )
   , terrain_cell_m            ( (Real)0.04 )
@@ -70,7 +72,7 @@ RobotDogEnvConfig::RobotDogEnvConfig()
   , randomize_start_phase     ( true )
   , slope_source              ( SlopeSource::ESTIMATED )
   , slope_filter_tau_s        ( (Real)0.3 )
-  , min_body_height_m         ( (Real)0.15 )
+  , min_trunk_clearance_m     ( REAL_ZERO )
   , max_tilt_cos              ( (Real)0.5 )
 {
   command.vx = (Real)0.1;
@@ -103,7 +105,10 @@ RobotDogEnvInfo::RobotDogEnvInfo()
   , torque_sq_sum      ( REAL_ZERO )
   , distance_travelled ( REAL_ZERO )
   , contacts_count     ( 0 )
+  , trunk_clearance    ( REAL_ONE )
+  , ground_tilt_cos    ( REAL_ONE )
   , fell               ( false )
+  , termination_reason ( nullptr )
 {
 }
 
@@ -123,7 +128,7 @@ RobotDogEnv::RobotDogEnv( RobotDogEnvConfig const& config )
   , residual_enabled  ( true )
 {
   prev_action   .assign( ACTION_SIZE, REAL_ZERO );
-  joint_offsets .assign( ACTION_SIZE, REAL_ZERO );
+  joint_offsets .assign( JOINTS_COUNT, REAL_ZERO );
 
   const int delay = ( config.action_delay_steps > 0 ) ? config.action_delay_steps : 0;
   pending_actions.assign( (size_t)delay * ACTION_SIZE, REAL_ZERO );
@@ -272,10 +277,10 @@ void RobotDogEnv::reset( Real* out_obs )
   dog->controller().setGaitCommand( config.command );
 
   for ( int i = 0; i < ACTION_SIZE; ++i )
-  {
     prev_action[i]   = REAL_ZERO;
+
+  for ( int i = 0; i < JOINTS_COUNT; ++i )
     joint_offsets[i] = REAL_ZERO;
-  }
 
   for ( size_t i = 0; i < pending_actions.size(); ++i )
     pending_actions[i] = REAL_ZERO;
@@ -339,10 +344,14 @@ rl::StepResult RobotDogEnv::step( Real const* action, Real* out_obs )
 
   if ( residual_enabled )
   {
-    for ( int i = 0; i < ACTION_SIZE; ++i )
+    for ( int i = 0; i < JOINTS_COUNT; ++i )
       joint_offsets[i] = applied[i] * config.action_scale_rad;
 
     dog->controller().setJointOffsetsRad( joint_offsets.data(), JOINTS_COUNT );
+    dog->controller().gaitGenerator().setStanceWidthOffset( config.stance_width_base_m + applied[STANCE_WIDTH_ACTION] * config.stance_width_scale_m );
+  } else
+  {
+    dog->controller().gaitGenerator().setStanceWidthOffset( config.stance_width_base_m );
   }
 
   updateSlope();
@@ -391,9 +400,21 @@ rl::StepResult RobotDogEnv::step( Real const* action, Real* out_obs )
   updateContactFlags();
 
   // ----------------------------------------------------------------------------------- Termination
-  const bool fell = ( last_info.body_height < config.min_body_height_m )
-                 || ( last_info.tilt_cos    < config.max_tilt_cos )
-                 || dog->controller().isFaulted();
+  measureTrunkAgainstGround( last_info.trunk_clearance, last_info.ground_tilt_cos );
+
+  last_info.termination_reason = nullptr;
+
+  if ( last_info.trunk_clearance < config.min_trunk_clearance_m )
+    last_info.termination_reason = "trunk on the ground";
+  else if ( last_info.ground_tilt_cos < config.max_tilt_cos )
+    last_info.termination_reason = "tilted over";
+  else if ( dog->controller().isFaulted() )
+    last_info.termination_reason = "controller fault";
+
+  const bool fell = (last_info.termination_reason != nullptr);
+
+  if ( fell )
+    last_termination_reason = last_info.termination_reason;
 
   last_info.fell = fell;
 
@@ -438,11 +459,11 @@ Real RobotDogEnv::computeReward( Real const* action, bool terminated )
 
   Real joint_vel_sq = REAL_ZERO;
   {
-    Real angles[ACTION_SIZE];
-    Real vels  [ACTION_SIZE];
+    Real angles[JOINTS_COUNT];
+    Real vels  [JOINTS_COUNT];
     readJointState( angles, vels );
 
-    for ( int i = 0; i < ACTION_SIZE; ++i )
+    for ( int i = 0; i < JOINTS_COUNT; ++i )
       joint_vel_sq += vels[i] * vels[i];
   }
   t.joint_velocity = -w.joint_velocity * joint_vel_sq;
@@ -451,10 +472,13 @@ Real RobotDogEnv::computeReward( Real const* action, bool terminated )
   Real action_sq      = REAL_ZERO;
 
   for ( int i = 0; i < ACTION_SIZE; ++i )
-  {
     action_rate_sq += sqr( action[i] - prev_action[i] );
+
+  // The magnitude penalty is for the joint RESIDUALS only - "stay near the hand-written gait". The stance width is a legitimate
+  // setting of the gait, not a correction of it; a penalty on holding it would teach exactly "never go wide". Its cost is real anyway:
+  // wider feet load the abduction joints more, and the torque term already sees that. Its RATE is penalized with the rest.
+  for ( int i = 0; i < JOINTS_COUNT; ++i )
     action_sq      += sqr( action[i] );
-  }
 
   t.action_rate      = -w.action_rate      * action_rate_sq;
   t.action_magnitude = -w.action_magnitude * action_sq;
@@ -587,6 +611,69 @@ Real RobotDogEnv::sumJointTorquesSquared() const
   return sum;
 }
 
+void RobotDogEnv::measureTrunkAgainstGround( Real& out_clearance, Real& out_ground_tilt_cos ) const
+{
+  phys::RigidBody const& trunk = dog->trunk();
+
+  const DogLegId legs[4] = { DogLegId::FrontLeft, DogLegId::FrontRight, DogLegId::RearLeft, DogLegId::RearRight };
+
+  // The simulated trunk (RobotDogSim::createTrunk): a 500 x 220 x 20 mm plate centred on the leg origins' height, and one
+  // 110 mm-radius shoulder motor housing per leg along the body X axis, from 50 to 127 mm INWARD of the leg origin.
+  // The design-frame -> trunk-local shift is taken from one leg origin, so this follows the model if the COM moves.
+  const Vector3 design_to_local = dog->legOriginLocal( DogLegId::FrontLeft ) - dog_config.leg_origin_fl_mm / MILLIMETERS_IN_METER;
+  const Vector3 plate_center    = Vector3( 0, 0, (Real)0.400 ) + design_to_local;
+
+  Real clearance = (Real)1e9;
+
+  auto consider = [&]( Vector3 const& p_world )
+  {
+    const Real c = (Real)( p_world.z - terrain->heightAt( p_world.x, p_world.y ) );
+    if ( c < clearance )
+      clearance = c;
+  };
+
+  // plate: the four bottom corners
+  for ( int sx = -1; sx <= 1; sx += 2 )
+    for ( int sy = -1; sy <= 1; sy += 2 )
+      consider( trunk.localPointToWorld( plate_center + Vector3( (Real)0.250 * sx, (Real)0.110 * sy, (Real)-0.010 ) ) );
+
+  // housings: the lowest point of each end circle
+  const Vector3 axis_world = trunk.localDirToWorld( Vector3( 1, 0, 0 ) );
+  Vector3 down_perp = Vector3( 0, 0, -1 ) - axis_world * ( -axis_world.z ); // world down, minus its component along the axis
+  const Real down_len = down_perp.length();
+
+  Vector3 hip_ground[4];
+
+  for ( int l = 0; l < 4; ++l )
+  {
+    const Vector3 origin = dog->legOriginLocal( legs[l] );
+    const Real inward = ( l < 2 ) ? (Real)-1 : REAL_ONE; // front housings extend backwards, rear ones forwards
+
+    if ( down_len > (Real)1e-6 )
+    {
+      const Vector3 drop = down_perp * ( (Real)0.110 / down_len );
+
+      consider( trunk.localPointToWorld( origin + Vector3( inward * (Real)0.050, 0, 0 ) ) + drop );
+      consider( trunk.localPointToWorld( origin + Vector3( inward * (Real)0.127, 0, 0 ) ) + drop );
+    }
+
+    const Vector3 hip = trunk.localPointToWorld( origin );
+    hip_ground[l] = Vector3( hip.x, hip.y, (Real)terrain->heightAt( hip.x, hip.y ) );
+  }
+
+  out_clearance = clearance;
+
+  // The ground the robot stands on: the plane through the ground points under the four hips (diagonals FL-RR and FR-RL).
+  Vector3 n = ( hip_ground[1] - hip_ground[2] ).crossProduct( hip_ground[0] - hip_ground[3] );
+  if ( n.z < REAL_ZERO )
+    n = -n;
+
+  const Real n_len = n.length();
+  const Vector3 up_trunk = trunk.localDirToWorld( Vector3( 0, 0, 1 ) );
+
+  out_ground_tilt_cos = ( n_len > (Real)1e-9 ) ? (Real)( up_trunk * n / n_len ) : up_trunk.z;
+}
+
 Real RobotDogEnv::groundHeightUnderTrunk() const
 {
   Vector3 const& p = dog->trunk().centerOfMassPos();
@@ -654,24 +741,24 @@ void RobotDogEnv::fillObservation( Real* out_obs )
   out_obs[k++] = config.command.yaw_rate;
 
   // [9..32] joint angles and velocities
-  Real angles[ACTION_SIZE];
-  Real vels  [ACTION_SIZE];
+  Real angles[JOINTS_COUNT];
+  Real vels  [JOINTS_COUNT];
   readJointState( angles, vels );
 
-  for ( int i = 0; i < ACTION_SIZE; ++i ) out_obs[k++] = angles[i];
-  for ( int i = 0; i < ACTION_SIZE; ++i ) out_obs[k++] = vels[i];
+  for ( int i = 0; i < JOINTS_COUNT; ++i ) out_obs[k++] = angles[i];
+  for ( int i = 0; i < JOINTS_COUNT; ++i ) out_obs[k++] = vels[i];
 
-  // [33..44] previous action
+  // [33..45] previous action, the stance width included
   for ( int i = 0; i < ACTION_SIZE; ++i ) out_obs[k++] = prev_action[i];
 
-  // [45..46] gait phase
+  // [46..47] gait phase
   const double t = dog->controller().controllerTime();
   const Real phase = dog->controller().gaitGenerator().legPhase01( DogLegId::FrontLeft, t );
 
   out_obs[k++] = std::sin( (Real)( 2.0 * PI ) * phase );
   out_obs[k++] = std::cos( (Real)( 2.0 * PI ) * phase );
 
-  // [47..50] foot contacts
+  // [48..51] foot contacts
   for ( int i = 0; i < 4; ++i ) out_obs[k++] = contact_flags[i];
 
   ZgAssert( k == OBS_SIZE );
