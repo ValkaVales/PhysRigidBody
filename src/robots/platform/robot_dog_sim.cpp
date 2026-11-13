@@ -12,9 +12,10 @@ static const Real SHOULDER_STUB_INNER_X_MM = 41.0f;
 
 // ----------------------------------------------------------------- LegSimPlant
 
-LegSimPlant::LegSimPlant( phys::ArticulatedBody* ab, RobotDogConfig const& config, Vector3 const& leg_origin_body_mm, bool inverted_x )
+LegSimPlant::LegSimPlant( phys::ArticulatedBody* ab, RobotDogConfig const& config, DogLegId leg_id, Vector3 const& leg_origin_body_mm, bool inverted_x )
   : ab                  ( ab )
   , config              ( &config )
+  , leg_id              ( leg_id )
   , leg_origin_body_mm  ( leg_origin_body_mm )
   , inverted_x          ( inverted_x )
 {
@@ -87,13 +88,24 @@ void LegSimPlant::createJointsAndMotors( phys::RigidBody& trunk )
   // The anchor lies ON the hinge axis, so this does not change the constraint itself - it just puts the joint, its debug axis and its lever arms where the mechanism is.
   Real const sx = shoulderSignX();
 
+  //
+  // Hinge axes follow the leg's angle convention (see leg_kinematics.h), so a hinge angle IS the model angle q0/q1/q2:
+  //   q0 > 0 swings the foot toward +Y  -> a right-handed rotation about +X;
+  //   q1 > 0 swings the foot toward +X  -> a right-handed rotation about -Y (about +Y the foot hanging at -Z would go BACKWARD);
+  //   q2 the same way, relative to the thigh.
+  // The hip and knee hinges used to be built around +Y, and LegAxisSigns (+1, -1, -1) compensated for that in the SHARED kinematics.
+  // Once the signs became (+1, +1, +1) for the real robot, the sim leg was mirrored front<->back: knees bent forward,
+  // the joint limits flipped, and the gait walked backward. A platform's own orientation belongs in its own backend - here.
   phys::HingeJoint& joint0 = ab->createJoint( &trunk, obj1, p0 + Vector3( sx * SHOULDER_JOINT_X_MM, 0, 0 ), Vector3( 1.0, 0.0, 0.0 ) );
-  phys::HingeJoint& joint1 = ab->createJoint( obj1  , obj2, p1                          , Vector3( 0.0, 1.0, 0.0 ) );
-  phys::HingeJoint& joint2 = ab->createJoint( obj2  , obj3, p2                          , Vector3( 0.0, 1.0, 0.0 ) );
+  phys::HingeJoint& joint1 = ab->createJoint( obj1  , obj2, p1                          , Vector3( 0.0, -1.0, 0.0 ) );
+  phys::HingeJoint& joint2 = ab->createJoint( obj2  , obj3, p2                          , Vector3( 0.0, -1.0, 0.0 ) );
 
-  phys::JointLimits lim0( config->joints.abduction.min_angle_deg, config->joints.abduction.max_angle_deg );
-  phys::JointLimits lim1( config->joints.hip      .min_angle_deg, config->joints.hip      .max_angle_deg );
-  phys::JointLimits lim2( config->joints.knee     .min_angle_deg, config->joints.knee     .max_angle_deg );
+  // The same per-leg limits RobotDog gives this leg's IK (RobotDog::RobotDog() -> RobotDog_Leg), so the hinges and the controller agree.
+  LegJointConfigs const joints = config->legJoints( leg_id );
+
+  phys::JointLimits lim0( joints.abduction.min_angle_deg, joints.abduction.max_angle_deg );
+  phys::JointLimits lim1( joints.hip      .min_angle_deg, joints.hip      .max_angle_deg );
+  phys::JointLimits lim2( joints.knee     .min_angle_deg, joints.knee     .max_angle_deg );
 
   joint0.enableAngleLimit( lim0 );
   joint1.enableAngleLimit( lim1 );
@@ -127,10 +139,10 @@ RobotDogSim::RobotDogSim( phys::PhysicsWorld* phys_world, RobotDogConfig const& 
 
   , body ( createRigidBody( 0x555555 ) )
 
-  , plant_fl ( this, this->config, this->config.leg_origin_fl_mm, true  )
-  , plant_fr ( this, this->config, this->config.leg_origin_fr_mm, true  )
-  , plant_rl ( this, this->config, this->config.leg_origin_rl_mm, false )
-  , plant_rr ( this, this->config, this->config.leg_origin_rr_mm, false )
+  , plant_fl ( this, this->config, DogLegId::FrontLeft , this->config.leg_origin_fl_mm, true  )
+  , plant_fr ( this, this->config, DogLegId::FrontRight, this->config.leg_origin_fr_mm, true  )
+  , plant_rl ( this, this->config, DogLegId::RearLeft  , this->config.leg_origin_rl_mm, false )
+  , plant_rr ( this, this->config, DogLegId::RearRight , this->config.leg_origin_rr_mm, false )
 {
   Vector3 const p1 = this->config.leg_origin_fl_mm;
   Vector3 const p2 = this->config.leg_origin_fr_mm;

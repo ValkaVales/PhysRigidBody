@@ -66,9 +66,6 @@
     <ClCompile Include="src\robots\robot_dog_config.cpp">
       <Filter>robots</Filter>
     </ClCompile>
-    <ClCompile Include="src\robots\platform\robot_dog_leg_ex.cpp">
-      <Filter>robots\platform</Filter>
-    </ClCompile>
     <ClCompile Include="src\robots\rl\robot_dog_env.cpp">
       <Filter>robots\rl</Filter>
     </ClCompile>
@@ -79,6 +76,12 @@
       <Filter>robots</Filter>
     </ClCompile>
     <ClCompile Include="src\robots\terrain_estimator.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\dog_consts.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\slow_squat.cpp">
       <Filter>robots</Filter>
     </ClCompile>
   </ItemGroup>
@@ -129,6 +132,15 @@
       <Filter>robots\rl</Filter>
     </ClInclude>
     <ClInclude Include="src\robots\terrain_estimator.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\dog_consts.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\legs_group.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\slow_squat.h">
       <Filter>robots</Filter>
     </ClInclude>
   </ItemGroup>

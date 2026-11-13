@@ -4,16 +4,10 @@
 #include "robot_dog_leg.h"
 #include "gait_generator.h"
 #include "simple_jump.h"
+#include "slow_squat.h"
+#include <array>
 
 using namespace zygo;
-
-
-enum class RobotMovingMode
-{
-  GOAL_POINTS,
-  PHASE_BASED_PARAMETRIC,
-  SIMPLE_JUMPING,
-};
 
 
 // Per-leg actuator wiring. LegActuators::Setup is platform-specific:
@@ -43,7 +37,16 @@ private:
   RobotDog_Leg leg_rl; // rear-left
   RobotDog_Leg leg_rr; // rear-right
 
+  std::array<RobotDog_Leg*, LEGS_COUNT> legs; // fl, fr, rl, rr - for the startup phases, which run across all legs
+
   SimpleJumpController simple_jump_controller;
+  SlowSquatController  slow_squat_controller;
+
+#if defined(DOG_PLATFORM_STM32)
+  // Motor currents sampled at the bottom of every squat (see sampleSquatCurrents()).
+  bool squat_iq_pending    = false;
+  u32  squat_iq_request_ms = 0;
+#endif
 
   bool is_faulted;
   double dt_sum_s;
@@ -82,6 +85,7 @@ public:
   bool isFaulted() const { return is_faulted; }
 
   RobotMovingMode movingMode() const { return moving_mode; }
+  void setMovingMode( RobotMovingMode mode );
   RobotDogConfig const& cfg() const { return config; }
 
   GaitGenerator      & gaitGenerator()       { return gait; }
@@ -115,14 +119,25 @@ public:
   double controllerTime() const { return dt_sum_s; }
 
   // dt is used only by the simulated motors; on stm32 you may pass 0.
-  void updateController( Real dt );
+  bool updateController( Real dt );
 
   void disarmAllLegs();
 
 private:
   bool moveFootWithOffsets( RobotDog_Leg& leg, Vector3 const& target_local_pos_m, int leg_index );
 
+  // Ramps every active leg from its current pose to config.startup_stand_foot_m, all legs together, then waits for every motor.
+  bool moveAllLegsToStand();
+
+  // Logs what failed and on which leg ("-" = not leg-specific), disarms everything, latches the fault. Start-up and run time alike.
+  bool fail( char const* what, char const* leg_name );
+
   bool initSimpleJump();
+  bool initSlowSquat();
+
+#if defined(DOG_PLATFORM_STM32)
+  void sampleSquatCurrents();
+#endif
 
   double myGlobalTime() const; // the controller's own time base, in seconds
   double dtSum() const; // sim time in seconds (sum of all dt's)

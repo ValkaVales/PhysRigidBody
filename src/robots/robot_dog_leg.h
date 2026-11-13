@@ -89,6 +89,7 @@ public:
   };
 
 private:
+  char const* leg_name;
   Vector3 leg_origin_body_mm;
 
   // Platform actuator backend: simulated joint motors on PC, GIM6010 over CAN on stm32.
@@ -108,14 +109,18 @@ private:
 
 public:
   RobotDog_Leg(
-      LegActuators::Setup const& actuators_setup
-    , RobotDogConfig const& config
-    , Vector3 const& leg_origin_body_mm
+      char const* leg_name
+    , Vector3             const& leg_origin_body_mm
+    , LegActuators::Setup const& actuators_setup
+    , RobotDogConfig      const& config
+    , LegJointConfigs     const& joints   // this leg's own limits (RobotDogConfig::legJoints); copied, not kept by reference
     , KneeBend knee_bend
     );
 
-  bool init();
-  bool setMaxLimits( float run_current_A );
+  bool legacyInit();          // brings up THIS leg alone (no staged start) - for the manual calibrations in RobotDog::init()
+  void initControllerData(); // prepares goal points without touching the physical motors
+
+  char const* name() const { return leg_name; }
 
   LegActuators      & motors()       { return actuators; }
   LegActuators const& motors() const { return actuators; }
@@ -123,6 +128,10 @@ public:
   LegActuators::Motor& abduction () { return actuators.abduction(); }
   LegActuators::Motor& hip       () { return actuators.hip(); }
   LegActuators::Motor& knee      () { return actuators.knee(); }
+
+  LegActuators::Motor const& abduction () const { return actuators.abduction(); }
+  LegActuators::Motor const& hip       () const { return actuators.hip(); }
+  LegActuators::Motor const& knee      () const { return actuators.knee(); }
 
   Vector3 const& legOriginBodyMm() const { return leg_origin_body_mm; }
 

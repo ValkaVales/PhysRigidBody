@@ -3,6 +3,8 @@
 #include <array>
 #include <zygo/math/vector/vec3.h>
 #include "robot_dog_leg.h"
+#include "dog_consts.h"
+#include "legs_group.h"
 
 
 enum class SimpleJumpPhase : u8
@@ -71,9 +73,7 @@ struct SimpleJumpParams
 class SimpleJumpController
 {
 private:
-  static constexpr int LEGS_COUNT = 4;
-
-  std::array<RobotDog_Leg*, LEGS_COUNT> legs;
+  LegsArray legs;
 
   SimpleJumpParams simple_jump_params;
 
@@ -106,11 +106,6 @@ public:
   SimpleJumpStage getSimpleJumpStage() const { return simple_jump_stage; }
 
 private:
-  int activeLegsCount() const;
-
-  // Sends the same local foot target to every active leg.
-  bool moveAllActiveLegsTo( Vector3 const& target );
-
   // Returns true only if every active leg has valid feedback and is inside
   // target_tolerance_m. max_distance_m is useful for timeout diagnostics.
   bool allActiveLegsReached(
@@ -148,6 +143,8 @@ private:
     SimpleJumpPhase next_phase,
     Vector3 const& next_target
   );
+
+  bool checkPhaseTargetsReachable( SimpleJumpParams const& params ) const;
 
   bool fail( char const* reason );
 

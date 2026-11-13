@@ -114,13 +114,13 @@ void RobotDog_Leg::initGoalPoints()
 
   goal_points.push_back( GoalPoint(   0, 0, -362, 10, switch_to_dist ) );
 
-  goal_points.push_back( GoalPoint( 230, 0,   70, 10, switch_to_dist ) );
-  goal_points.push_back( GoalPoint( 250, 0,   60, 10, switch_to_dist ) );
-  goal_points.push_back( GoalPoint( 250, 0,  -60, 10, switch_to_dist ) );
-  goal_points.push_back( GoalPoint( 150, 0, -120, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint( -230, 0,   70, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint( -250, 0,   60, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint( -250, 0,  -60, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint( -150, 0, -120, 10, switch_to_dist ) );
 
-  goal_points.push_back( GoalPoint( 120, 0, -300, 10, switch_to_dist ) );
-  goal_points.push_back( GoalPoint( 180, 0, -290, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint( -120, 0, -300, 10, switch_to_dist ) );
+  goal_points.push_back( GoalPoint( -180, 0, -290, 10, switch_to_dist ) );
 
   goal_points.push_back( GoalPoint(   0, 0, -350, 10, switch_to_dist ) );
   goal_points.push_back( GoalPoint(   0, 0, -360, 10, switch_to_dist ) );

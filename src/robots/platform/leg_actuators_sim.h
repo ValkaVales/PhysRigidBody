@@ -75,12 +75,14 @@ private:
   bool has_dest_q = false;
 
 public:
-  explicit LegActuatorsSim( Setup const& setup, RobotDogConfig const& config );
+  // Same signature as LegActuatorsGim (see dog_platform.h). The joint limits are not needed here:
+  // the plant builder has already put them on the hinges (LegSimPlant::createJointsAndMotors()).
+  LegActuatorsSim( Setup const& setup, RobotDogConfig const& config, LegJointConfigs const& joints );
 
   bool isEnabled() const { return true; }
   void disarm() {}
 
-  bool init();            // latches the pose the plant was built in
+  bool legacyInit();      // latches the pose the plant was built in
   void update( Real dt ); // steps the joint motor simulation
 
   // Current joint angles (model frame of LegKinematics).
@@ -98,6 +100,10 @@ public:
   Motor& abduction () { return *motor0; }
   Motor& hip       () { return *motor1; }
   Motor& knee      () { return *motor2; }
+
+  Motor const& abduction () const { return *motor0; }
+  Motor const& hip       () const { return *motor1; }
+  Motor const& knee      () const { return *motor2; }
 
   void setBeltCoupled( bool on );
   bool isBeltCoupled() const { return belt_coupled; }

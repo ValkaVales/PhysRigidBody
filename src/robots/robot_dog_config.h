@@ -1,6 +1,7 @@
 #pragma once
 
 #include "leg_kinematics.h"
+#include "dog_consts.h"
 #include <zygo/math/vector/vec3.h>
 
 using namespace zygo;
@@ -46,7 +47,6 @@ struct ActuatorConfig
   Real stall_torque_nm;     // curve: the voltage-limited line extrapolated down to zero speed
   Real cont_torque_nm;      // thermally sustainable torque; not enforced yet, kept for budgeting
   Real gear_ratio;         // motor rotations / actuator-output rotation
-  bool inverted;           // hardware sign correction inside Gim6010
 
   ActuatorConfig(
       Real max_velocity_deg_s
@@ -55,7 +55,6 @@ struct ActuatorConfig
     , Real stall_torque_nm
     , Real cont_torque_nm
     , Real gear_ratio
-    , bool inverted = false
   );
 
   // Speed below which the driver current limit binds and the full max_torque_nm is available.
@@ -69,7 +68,7 @@ struct LegJointConfigs
   JointConfig hip;       // q1
   JointConfig knee;      // q2, relative to the thigh
 
-  LegJointConfigs();
+  LegJointConfigs( JointConfig const& abduction, JointConfig const& hip, JointConfig const& knee );
 };
 
 
@@ -91,8 +90,19 @@ struct RobotDogConfig
   // (preferred_knee here is a fallback; per-leg values below win)
   LegKinematicsConfig leg_kinematics;
 
-  // --- logical joints and physical actuators (same set on every leg) ---
-  LegJointConfigs    joints;
+  // --- logical joint limits ---
+  // A joint's range depends on where its leg sits on the body:
+  //   abduction - left / right: a leg cannot swing far INWARD, under the body;
+  //   hip       - front / rear;
+  //   knee      - the same on every leg.
+  // legJoints() assembles the set for one leg.
+  JointConfig abduction_left;
+  JointConfig abduction_right;
+  JointConfig hip_front;
+  JointConfig hip_rear;
+  JointConfig knee;
+
+  // --- physical actuators (same set on every leg) ---
   LegActuatorConfigs actuators;
 
   // --- which way the knees bend ---
@@ -104,6 +114,7 @@ struct RobotDogConfig
   // ONE value feeds both the drawn shape and the physics contact sphere, so they can no longer drift apart.
   // The IK foot target is the CENTER of this sphere, so this radius is also the offset between the commanded foot point and the ground.
   Real foot_radius_mm;
+  Vector3 startup_stand_foot_m; // neutral foot center in each leg's local frame (metres)
 
   // --- leg attachment points on the body, mm ---
   Vector3 leg_origin_fl_mm;
@@ -112,4 +123,7 @@ struct RobotDogConfig
   Vector3 leg_origin_rr_mm;
 
   RobotDogConfig();
+
+  // Joint limits of one leg. Returned by value: the leg and its actuators copy what they need in their constructors.
+  LegJointConfigs legJoints( DogLegId leg ) const;
 };

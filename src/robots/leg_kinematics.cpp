@@ -21,9 +21,10 @@ const Real LEG_KINEMATICS_EPSILON = 1e-6f;
 LegKinematicsConfig::LegKinematicsConfig()
   : hip_offset_mm ( 0.0f, 0.0f, -60.0f )
   , thigh_len_mm  ( 151.0f )
-  , shin_len_mm   ( 151.0f )
+  , shin_len_mm   ( 139.0f )
 
   , preferred_knee ( KneeBend::BACKWARD )
+  , allow_knee_branch_switch ( false )
 
   , branch_move_advantage_deg     ( 60.0f )
   , branch_position_advantage_mm  ( 10.0f )
@@ -237,6 +238,20 @@ bool LegKinematics::inverse(
 
   Candidate const& preferred   = best_branch[     preferred_index ];
   Candidate const& alternative = best_branch[ 1 - preferred_index ];
+
+  // The knee stays on its side: no solution on the preferred branch means "unreachable", never "flip the knee".
+  if ( !config.allow_knee_branch_switch )
+  {
+    // A fully straight leg belongs to both branches, but solvePlanarIK_BothBranches() reports it once, as branch 0.
+    Candidate const* selected = preferred.valid ? &preferred
+      : ( alternative.valid && std::fabs( alternative.q.q2 ) < 1e-5 ) ? &alternative
+      : nullptr;
+    if ( !selected )
+      return false;
+
+    out_q = selected->q;
+    return true;
+  }
 
   if ( !preferred.valid && !alternative.valid )
     return false;

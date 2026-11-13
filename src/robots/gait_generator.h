@@ -2,13 +2,9 @@
 
 #include <zygo/math/vector/vec3.h>
 #include <array>
+#include "dog_consts.h"
 
 using namespace zygo;
-
-
-const int LEGS_COUNT         = 4;
-const int JOINTS_IN_ONE_LEG  = 3;
-const int JOINTS_COUNT       = LEGS_COUNT * JOINTS_IN_ONE_LEG;
 
 
 enum class DogGaitType
@@ -25,14 +21,6 @@ enum class DogGaitType
   GALLOP,
 
   CUSTOM // params set directly via setParamsHard()/setParamsSmooth()
-};
-
-enum class DogLegId
-{
-  FrontLeft   = 0,
-  FrontRight  = 1,
-  RearLeft    = 2,
-  RearRight   = 3
 };
 
 struct GaitCommand

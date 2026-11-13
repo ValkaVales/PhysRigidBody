@@ -41,14 +41,22 @@ LegKinematicsConfig RobotDog_Leg::makeKinematicsConfig( RobotDogConfig const& co
   return c;
 }
 
-RobotDog_Leg::RobotDog_Leg( LegActuators::Setup const& actuators_setup, RobotDogConfig const& config, Vector3 const& leg_origin_body_mm, KneeBend knee_bend )
-  : leg_origin_body_mm  ( leg_origin_body_mm )
+RobotDog_Leg::RobotDog_Leg(
+      char const* leg_name
+    , Vector3             const& leg_origin_body_mm
+    , LegActuators::Setup const& actuators_setup
+    , RobotDogConfig      const& config
+    , LegJointConfigs     const& joints
+    , KneeBend knee_bend
+  )
+  : leg_name            ( leg_name )
+  , leg_origin_body_mm  ( leg_origin_body_mm )
 
-  , actuators ( actuators_setup, config )
+  , actuators ( actuators_setup, config, joints )
 
-  , lim0 ( config.joints.abduction.min_angle_deg, config.joints.abduction.max_angle_deg )
-  , lim1 ( config.joints.hip      .min_angle_deg, config.joints.hip      .max_angle_deg )
-  , lim2 ( config.joints.knee     .min_angle_deg, config.joints.knee     .max_angle_deg )
+  , lim0 ( joints.abduction.min_angle_deg, joints.abduction.max_angle_deg )
+  , lim1 ( joints.hip      .min_angle_deg, joints.hip      .max_angle_deg )
+  , lim2 ( joints.knee     .min_angle_deg, joints.knee     .max_angle_deg )
 
   , leg_kinematics( makeKinematicsConfig( config, knee_bend ), lim0, lim1, lim2 )
 
@@ -57,20 +65,25 @@ RobotDog_Leg::RobotDog_Leg( LegActuators::Setup const& actuators_setup, RobotDog
 {
 }
 
-bool RobotDog_Leg::init()
+bool RobotDog_Leg::legacyInit()
 {
-  //DOG_LOG( "RobotDog_Leg::init()" );
+  DOG_LOG( "RobotDog_Leg::legacyInit()" );
 
-  if ( !actuators.init() )
+  if ( !actuators.legacyInit() )
   {
-    DOG_LOG_ERR( "RobotDog_Leg::init(): actuators NOT armed! The leg stays disarmed" );
+    DOG_LOG_ERR( "RobotDog_Leg::legacyInit(): actuators NOT armed! The leg stays disarmed" );
     return false;
   }
 
-  initGoalPoints();
+  initControllerData();
   return true;
 }
 
+void RobotDog_Leg::initControllerData()
+{
+  if ( goal_points.empty() )
+    initGoalPoints();
+}
 
 bool RobotDog_Leg::readFootPosition( Vector3& out_local_pos_m )
 {

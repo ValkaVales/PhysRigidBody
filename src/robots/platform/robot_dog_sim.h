@@ -17,6 +17,7 @@ private:
   phys::ArticulatedBody* ab;
   RobotDogConfig const* config;
 
+  DogLegId leg_id; // which corner of the body: the joint limits differ left/right and front/rear (RobotDogConfig::legJoints())
   Vector3 leg_origin_body_mm;
   bool inverted_x;
 
@@ -30,7 +31,7 @@ private:
   MotorJointController* motor2 = nullptr; // knee
 
 public:
-  LegSimPlant( phys::ArticulatedBody* ab, RobotDogConfig const& config, Vector3 const& leg_origin_body_mm, bool inverted_x );
+  LegSimPlant( phys::ArticulatedBody* ab, RobotDogConfig const& config, DogLegId leg_id, Vector3 const& leg_origin_body_mm, bool inverted_x );
   ~LegSimPlant();
 
   LegSimPlant( LegSimPlant const& ) = delete;

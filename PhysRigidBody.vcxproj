@@ -140,6 +140,7 @@
     <ClCompile Include="src\main\main.cpp" />
     <ClCompile Include="src\main\test_inertia_compare.cpp" />
     <ClCompile Include="src\main\world.cpp" />
+    <ClCompile Include="src\robots\dog_consts.cpp" />
     <ClCompile Include="src\robots\gait_generator.cpp" />
     <ClCompile Include="src\robots\gait_generator_slope.cpp" />
     <ClCompile Include="src\robots\gait_generator_touchdown.cpp" />
@@ -147,7 +148,6 @@
     <ClCompile Include="src\robots\platform\dog_platform_pc.cpp" />
     <ClCompile Include="src\robots\platform\leg_actuators_sim.cpp" />
     <ClCompile Include="src\robots\platform\motor_joint_controller.cpp" />
-    <ClCompile Include="src\robots\platform\robot_dog_leg_ex.cpp" />
     <ClCompile Include="src\robots\platform\robot_dog_sim.cpp" />
     <ClCompile Include="src\robots\rl\robot_dog_env.cpp" />
     <ClCompile Include="src\robots\robot_dog.cpp" />
@@ -155,6 +155,7 @@
     <ClCompile Include="src\robots\robot_dog_leg.cpp" />
     <ClCompile Include="src\robots\robot_dog_leg_goalpoints.cpp" />
     <ClCompile Include="src\robots\simple_jump.cpp" />
+    <ClCompile Include="src\robots\slow_squat.cpp" />
     <ClCompile Include="src\robots\terrain_estimator.cpp" />
     <ClCompile Include="src\simple_robots_for_test\robot1_simple.cpp" />
   </ItemGroup>
@@ -162,8 +163,10 @@
     <ClInclude Include="src\config\dog_platform_config.h" />
     <ClInclude Include="src\main\test_inertia_compare.h" />
     <ClInclude Include="src\main\world.h" />
+    <ClInclude Include="src\robots\dog_consts.h" />
     <ClInclude Include="src\robots\dog_platform.h" />
     <ClInclude Include="src\robots\gait_generator.h" />
+    <ClInclude Include="src\robots\legs_group.h" />
     <ClInclude Include="src\robots\leg_kinematics.h" />
     <ClInclude Include="src\robots\platform\leg_actuators_sim.h" />
     <ClInclude Include="src\robots\platform\motor_joint_controller.h" />
@@ -173,6 +176,7 @@
     <ClInclude Include="src\robots\robot_dog_config.h" />
     <ClInclude Include="src\robots\robot_dog_leg.h" />
     <ClInclude Include="src\robots\simple_jump.h" />
+    <ClInclude Include="src\robots\slow_squat.h" />
     <ClInclude Include="src\robots\terrain_estimator.h" />
     <ClInclude Include="src\simple_robots_for_test\robot1_simple.h" />
   </ItemGroup>

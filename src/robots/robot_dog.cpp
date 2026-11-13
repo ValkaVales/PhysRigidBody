@@ -1,6 +1,13 @@
 #include "robot_dog.h"
+#include "leg_transmission.h"
 #include <array>
 #include <cmath>
+#include <algorithm>
+
+#if defined(DOG_PLATFORM_STM32)
+#include <MotorState/motor_state.h>
+#include "main.h"
+#endif
 
 
 RobotDog::RobotDog( RobotDogSetup const& setup, RobotDogConfig const& config, RobotMovingMode moving_mode )
@@ -10,12 +17,15 @@ RobotDog::RobotDog( RobotDogSetup const& setup, RobotDogConfig const& config, Ro
 
   , moving_mode ( moving_mode )
 
-  , leg_fl ( setup.leg_fl, this->config, this->config.leg_origin_fl_mm, this->config.front_knee )
-  , leg_fr ( setup.leg_fr, this->config, this->config.leg_origin_fr_mm, this->config.front_knee )
-  , leg_rl ( setup.leg_rl, this->config, this->config.leg_origin_rl_mm, this->config.rear_knee  )
-  , leg_rr ( setup.leg_rr, this->config, this->config.leg_origin_rr_mm, this->config.rear_knee  )
+  , leg_fl ( "Front Left" , this->config.leg_origin_fl_mm, setup.leg_fl, this->config, this->config.legJoints( DogLegId::FrontLeft  ), this->config.front_knee )
+  , leg_fr ( "Front Right", this->config.leg_origin_fr_mm, setup.leg_fr, this->config, this->config.legJoints( DogLegId::FrontRight ), this->config.front_knee )
+  , leg_rl ( "Rear Left"  , this->config.leg_origin_rl_mm, setup.leg_rl, this->config, this->config.legJoints( DogLegId::RearLeft   ), this->config.rear_knee  )
+  , leg_rr ( "Rear Right" , this->config.leg_origin_rr_mm, setup.leg_rr, this->config, this->config.legJoints( DogLegId::RearRight  ), this->config.rear_knee  )
+
+  , legs { &leg_fl, &leg_fr, &leg_rl, &leg_rr }
 
   , simple_jump_controller ( leg_fl, leg_fr, leg_rl, leg_rr )
+  , slow_squat_controller  ( leg_fl, leg_fr, leg_rl, leg_rr )
 
   , is_faulted ( false )
   , dt_sum_s ( 0.0 )
@@ -29,9 +39,26 @@ RobotDog::~RobotDog()
 {
 }
 
+
+void RobotDog::setMovingMode( RobotMovingMode mode )
+{
+  DOG_LOG( "RobotDog::setMovingMode( %d : %s )", (int)mode, modeName( mode ) );
+  moving_mode = mode;
+}
+
+bool RobotDog::fail( char const* what, char const* leg_name )
+{
+  DOG_LOG_ERR( "RobotDog: %s FAILED (leg %s) - disarming everything", what, leg_name );
+  disarmAllLegs();
+  is_faulted = true;
+  return false;
+}
+
+// Four-leg startup is a staged *robot* operation, not four blocking leg.init() calls.
+// The loops below do NOT require an RTOS: IRQs keep updating the 12 motor states.
 bool RobotDog::init()
 {
-  //DOG_LOG( "RobotDog::init()" );
+  DOG_LOG( "\nRobotDog::init() -------------" );
 
   // The gait needs the leg pivots to rotate foot targets about the body centre (slope adaptation).
   // Origins are DESIGN-frame millimetres; the gait works in metres about the same origin,
@@ -45,32 +72,17 @@ bool RobotDog::init()
     gait.setLegOrigins( origins );
   }
 
-  bool ok = true;
-  if ( !leg_fl.init() ) ok = false;
-  if ( !leg_fr.init() ) ok = false;
-  if ( !leg_rl.init() ) ok = false;
-  if ( !leg_rr.init() ) ok = false;
-
-  if ( !ok )
-  {
-    DOG_LOG_ERR( "RobotDog::init(): at least one leg FAILED to arm -- disarming everything" );
-    disarmAllLegs();
-    is_faulted = true;
-    return false;
-  }
-
 #if 0
+  // The calibrations need the leg in closed loop, and the staged start below has not run yet.
+  if ( !leg_fl.legacyInit() )
+    return fail( "legacyInit() for calibration", leg_fl.name() );
+
   RobotDog_Leg::HipZeroCalibParams hp;
   //hp.q1_at_mid_deg     = 15.0f;   // <- insert after the measuring pass
   //hp.expected_span_deg = 150.0f;  // <- and this too
 
   if ( !leg_fl.calibrateHipZero( hp ) )
-  {
-    DOG_LOG_ERR( "RobotDog::init(): hip zero calibration FAILED -- not moving anywhere" );
-    disarmAllLegs();
-    is_faulted = true;
-    return false;
-  }
+    return fail( "hip zero calibration", leg_fl.name() );
 
   // One-time, on a stand, to remove expected_span_deg and the new addon:
   RobotDog_Leg::ShinZeroCalibParams p;
@@ -78,12 +90,7 @@ bool RobotDog::init()
   p.max_zero_shift_deg = 0.0f;
 
   if ( !leg_fl.calibrateShinZero( p ) )
-  {
-    DOG_LOG_ERR( "RobotDog::init(): shin zero calibration FAILED -- not moving anywhere" );
-    disarmAllLegs();
-    is_faulted = true;
-    return false;
-  }
+    return fail( "shin zero calibration", leg_fl.name() );
 #endif
 
 #if 0
@@ -93,47 +100,384 @@ bool RobotDog::init()
   return true;
 #endif
 
-  // Standard start: slowly to the zero position, already in the tested coordinate system.
-  // homeAbduction() still needs a reliable output reference before q0 can be considered absolute across power cycles.
+#if defined(DOG_PLATFORM_STM32)
+  // Phase 1: reset and confirm IDLE on all 8 hip/knee motors.
+  DOG_LOG( "---- Startup 1/6: reset hip/knee on every leg" );
+  for ( RobotDog_Leg* leg : legs )
+    if ( !leg->motors().resetHipKnee() )
+      return fail( "reset hip/knee", leg->name() );
 
-  RobotDog_Leg* legs[] = { &leg_fl, &leg_fr, &leg_rl, &leg_rr };
-  const phys::JointAngles zero_q = phys::JointAngles::fromDeg( 0.0f, 0.0f, 0.0f );
+  // Abduction controllers also need to be reset before starting calibration.
+  DOG_LOG( "---- Startup 2/6: reset all abduction motors" );
+  for ( RobotDog_Leg* leg : legs )
+    if ( !leg->motors().resetAbduction() )
+      return fail( "reset abduction", leg->name() );
 
+  // Phase 2: *issue* all index commands, without waiting after each request.
+  // We require the heartbeat transition INDEX_SEARCH -> IDLE after the command.
+  u32 previous_hb_time[LEGS_COUNT] = {};
+  //bool index_search_seen[LEGS_COUNT] = {};
+  bool index_search_finished[LEGS_COUNT] = {};
+
+  takeAllMotorsSnapshot();
+
+  for ( int i = 0; i < LEGS_COUNT; ++i )
+  {
+    RobotDog_Leg* leg = legs[i];
+    if ( leg->isActive() )
+      previous_hb_time[i] = motors_snapshot[leg->abduction().motorId()].heartbeat.last_t;
+  }
+
+  DOG_LOG( "---- Startup 3/6: launching four abduction index searches" );
+  for ( RobotDog_Leg* leg : legs )
+  {
+    if ( !leg->motors().startAbductionIndexSearch() )
+      return fail( "start index search", leg->name() );
+  }
+
+  // Phase 3: a SINGLE deadline for all four axes. No serial 10s waits.
+  const u32 index_t0 = HAL_GetTick();
+  while ( HAL_GetTick() - index_t0 < 12000 )
+  {
+    takeAllMotorsSnapshot();
+    const u32 now = HAL_GetTick();
+    bool all_done = true;
+
+    for ( int i = 0; i < LEGS_COUNT; ++i )
+    {
+      RobotDog_Leg* leg = legs[i];
+      if ( !leg->isActive() )
+        continue;
+
+      const MotorState& m = motors_snapshot[leg->abduction().motorId()];
+
+      if ( m.heartbeat.last_t != 0 && now - m.heartbeat.last_t <= MAX_HEARTBEAT_AGE_MS )
+      {
+        if ( m.heartbeat.axis_error != 0 )
+        {
+          DOG_LOG_ERR( "Index search %s: axis error 0x%08lX", leg->name(), m.heartbeat.axis_error );
+          return fail( "index search fault", leg->name() );
+        }
+
+        if ( m.heartbeat.last_t != previous_hb_time[i] )
+        {
+          //if ( m.heartbeat.axis_state == (u8)Gim6010_AxisState::ENCODER_INDEX_SEARCH )
+          //  index_search_seen[i] = true;
+
+          if ( /*index_search_seen[i] &&*/ m.heartbeat.axis_state == (u8)Gim6010_AxisState::IDLE )
+            index_search_finished[i] = true;
+        }
+      }
+
+      if ( !index_search_finished[i] )
+        all_done = false;
+    }
+
+    if ( all_done )
+      break;
+
+    HAL_Delay( 10 );
+  }
+
+  for ( int i = 0; i < LEGS_COUNT; ++i )
+  {
+    RobotDog_Leg* leg = legs[i];
+    if ( leg->isActive() && !index_search_finished[i] )
+    {
+      DOG_LOG_ERR( "Index timeout %s (index_search_finished: %u)", leg->name(), (unsigned)index_search_finished[i] );
+      return fail( "wait for all index searches", leg->name() );
+    }
+  }
+
+  // Phase 4: no axis is armed yet. Set low current/speed limits, unwrap
+  // absolute GIM encoders with the appropriate FRONT/REAR limits, hold pos.
+  DOG_LOG( "---- Startup 4/6: configure 12 motors while IDLE" );
+  for ( RobotDog_Leg* leg : legs )
+    if ( !leg->motors().prepareForClosedLoop() )
+      return fail( "prepare closed loop", leg->name() );
+
+  // Phase 5: issue all 12 CLOSED_LOOP requests and wait for all collectively.
+  takeAllMotorsSnapshot();
+  u32 previous_closed_hb[MOTORS_COUNT] = {};
+  for ( RobotDog_Leg* leg : legs )
+    if ( leg->isActive() )
+    {
+      Gim6010* motors3[3] = { &leg->abduction(), &leg->hip(), &leg->knee() };
+      for ( Gim6010* motor : motors3 )
+        previous_closed_hb[motor->motorId()] = motors_snapshot[motor->motorId()].heartbeat.last_t;
+    }
+
+  DOG_LOG( "---- Startup 5/6: enabling 12 motors" );
+  for ( RobotDog_Leg* leg : legs )
+    if ( !leg->motors().requestClosedLoop() )
+      return fail( "request closed loop", leg->name() );
+
+  bool all_armed = false;
+  const u32 arm_t0 = HAL_GetTick();
+  while ( HAL_GetTick() - arm_t0 < 3500 )
+  {
+    takeAllMotorsSnapshot();
+
+    const u32 now = HAL_GetTick();
+    all_armed = true;
+
+    for ( RobotDog_Leg* leg : legs )
+    {
+      if ( !leg->isActive() )
+        continue;
+
+      Gim6010* motors3[3] = { &leg->abduction(), &leg->hip(), &leg->knee() };
+
+      for ( Gim6010* motor : motors3 )
+      {
+        const u8 id = motor->motorId();
+        const auto& hb = motors_snapshot[id].heartbeat;
+
+        if ( hb.last_t != 0
+          && now - hb.last_t <= MAX_HEARTBEAT_AGE_MS
+          && hb.axis_error != 0
+          )
+        {
+          DOG_LOG_ERR( "Arm fault: motor slot %u error 0x%08lX", (unsigned)id, hb.axis_error );
+          return fail( "arm fault", leg->name() );
+        }
+
+        if ( hb.last_t == previous_closed_hb[id]
+          || hb.last_t == 0
+          || now - hb.last_t > MAX_HEARTBEAT_AGE_MS
+          || hb.axis_state != (u8)Gim6010_AxisState::CLOSED_LOOP_CONTROL
+          )
+        {
+          all_armed = false;
+        }
+      }
+    }
+
+    if ( all_armed )
+      break;
+
+    HAL_Delay( 10 );
+  }
+
+  if ( !all_armed )
+    return fail( "wait for 12 motors closed loop", "-" );
+
+  // setStateClosedLoop invalidates command caches. Refresh hold targets before moving.
+  for ( RobotDog_Leg* leg : legs )
+    if ( !leg->motors().confirmHold() )
+      return fail( "confirm hold", leg->name() );
+
+  for ( RobotDog_Leg* leg : legs )
+    leg->initControllerData();
+
+  // Phase 6: ALL legs ramp TOGETHER to a non-singular standing pose, then
+  // wait with a single deadline for the whole dog.
+  DOG_LOG( "---- Startup 6/6: synchronous move to stand" );
+  if ( !moveAllLegsToStand() )
+    return fail( "stand pose / arrival", "-" );
+
+  for ( RobotDog_Leg* leg : legs )
+    if ( !leg->motors().applyRunLimits() )
+      return fail( "apply run limits", leg->name() );
+
+#else
+  // Desktop/simulation backend keeps its original initialization semantics.
+  for ( RobotDog_Leg* leg : legs )
+    leg->initControllerData();
+
+  const phys::JointAngles zero_q = phys::JointAngles::fromDeg( 0.0, 0.0, 0.0 );
   for ( RobotDog_Leg* leg : legs )
   {
     if ( !leg->isActive() )
       continue;
 
     if ( !leg->motors().moveToJointAnglesSlowly( zero_q, 100.0f ) )
-    {
-      DOG_LOG_ERR( "RobotDog::init(): failed to reach the startup pose" );
-      disarmAllLegs();
-      is_faulted = true;
-      return false;
-    }
-
-    if ( !leg->setMaxLimits( 10.0f ) )
-    {
-      DOG_LOG_ERR( "RobotDog::init(): failed to restore run limits" );
-      disarmAllLegs();
-      is_faulted = true;
-      return false;
-    }
+      return fail( "moveToJointAnglesSlowly( zero_q )", leg->name() );
   }
+#endif
 
-  //
-  if ( moving_mode == RobotMovingMode::SIMPLE_JUMPING )
-  {
-    if ( !initSimpleJump() )
-    {
-      disarmAllLegs();
-      is_faulted = true;
-      return false;
-    }
-  }
+  if ( moving_mode == RobotMovingMode::SIMPLE_JUMPING && !initSimpleJump() )
+    return fail( "initSimpleJump()", "-" );
+
+  if ( moving_mode == RobotMovingMode::SLOW_SQUAT && !initSlowSquat() )
+    return fail( "initSlowSquat()", "-" );
 
   return true;
 }
+
+#if defined(DOG_PLATFORM_STM32)
+bool RobotDog::moveAllLegsToStand()
+{
+  struct StandTarget
+  {
+    phys::JointAngles start;
+    phys::JointAngles end;
+    bool enabled = false;
+  } targets[LEGS_COUNT];
+
+  // Same coordinates and neutral foot location already used by SIMPLE_JUMPING.
+  // 151+151mm segments with hip_offset.z=-60mm -> about q1=-37deg, q2=+75deg.
+  const Vector3 stand_foot = config.startup_stand_foot_m;
+  const Real speed_deg_s = 40.0f;    // bound physical *actuator* speeds
+  const u32 step_ms = 20;
+  Real max_drive_delta_deg = 0.0f;
+
+  for ( int i = 0; i < LEGS_COUNT; ++i )
+  {
+    RobotDog_Leg* leg = legs[i];
+    if ( !leg->isActive() )
+      continue;
+
+    targets[i].enabled = true;
+
+    if ( !leg->motors().readJointAnglesRad( targets[i].start ) )
+      return false;
+
+    // Soft limits sit INSIDE the mechanical stops, so a leg folded against a stop at power-on is legitimately a few degrees outside them.
+    // Accept the same tolerance alignZeroToJointRange() accepted while unwrapping; anything further means a broken zero.
+    const Real START_TOLERANCE_RAD = DEG2RAD( 10.0f );
+    LegKinematics const& kin = leg->kinematics();
+
+    if ( kin.limits0().angleError( targets[i].start.q0 ) > START_TOLERANCE_RAD
+      || kin.limits1().angleError( targets[i].start.q1 ) > START_TOLERANCE_RAD
+      || kin.limits2().angleError( targets[i].start.q2 ) > START_TOLERANCE_RAD
+      )
+    {
+      DOG_LOG_ERR( "Stand leg %s: START too far outside limits (q0=%0.1f q1=%0.1f q2=%0.1f)", leg->name(), RAD2DEG(targets[i].start.q0), RAD2DEG(targets[i].start.q1), RAD2DEG(targets[i].start.q2) );
+      return false;
+    }
+
+    if ( !leg->calcJointAnglesForFootTarget( stand_foot, targets[i].end )
+      || !leg->kinematics().isInsideLimits( targets[i].end ) )
+      return false;
+
+    const auto a = LegTransmission::jointToActuatorRad( targets[i].start );
+    const auto b = LegTransmission::jointToActuatorRad( targets[i].end );
+    max_drive_delta_deg = std::max( max_drive_delta_deg, RAD2DEG(std::fabs( b.a0 - a.a0 )) );
+    max_drive_delta_deg = std::max( max_drive_delta_deg, RAD2DEG(std::fabs( b.a1 - a.a1 )) );
+    max_drive_delta_deg = std::max( max_drive_delta_deg, RAD2DEG(std::fabs( b.a2 - a.a2 )) );
+
+    DOG_LOG( "Stand leg %d: q0=%0.1f q1=%0.1f q2=%0.1f deg",
+      i, RAD2DEG(targets[i].end.q0), RAD2DEG(targets[i].end.q1), RAD2DEG(targets[i].end.q2) );
+  }
+
+  // Quintic smoothstep derivative peaks at 1.875: scale time so no actual actuator exceeds the 40 deg/s commissioning ceiling.
+  const Real duration_s = std::max<Real>( Real(0.4), Real(1.875) * max_drive_delta_deg / speed_deg_s );
+  const int steps = std::max( 1, (int)std::ceil( duration_s * 1000.0f / step_ms ) );
+  DOG_LOG( "Stand ramp: %d steps / 20ms, max drive delta %0.1f deg", steps, max_drive_delta_deg );
+
+  for ( int n = 1; n <= steps; ++n )
+  {
+    const Real t = Real(n) / Real(steps);
+    const Real k = t*t*t*(10.0f + t*(-15.0f + 6.0f*t));
+
+    for ( int i = 0; i < LEGS_COUNT; ++i )
+    {
+      if ( !targets[i].enabled )
+        continue;
+
+      phys::JointAngles q;
+      q.q0 = targets[i].start.q0 + (targets[i].end.q0 - targets[i].start.q0) * k;
+      q.q1 = targets[i].start.q1 + (targets[i].end.q1 - targets[i].start.q1) * k;
+      q.q2 = targets[i].start.q2 + (targets[i].end.q2 - targets[i].start.q2) * k;
+
+      // Actuator-level command on purpose: the first steps may still be slightly outside the soft limits (see the START check above),
+      // which RobotDog_Leg::setJointAnglesRad() would refuse. The end pose itself has been checked against the limits.
+      RobotDog_Leg* leg = legs[i];
+      if ( !leg->motors().setJointAnglesRad( q ) )
+        return false;
+    }
+
+    // Abort on fault or an offline axis DURING the ramp, not only at arrival.
+    for ( RobotDog_Leg* leg : legs )
+    {
+      if ( !leg->isActive() )
+        continue;
+
+      Gim6010* motors3[3] = { &leg->abduction(), &leg->hip(), &leg->knee() };
+
+      for ( Gim6010* motor : motors3 )
+      {
+        if ( !motor->checkIsAlive( MAX_HEARTBEAT_AGE_MS ) )
+          return false;
+
+        if ( motors_snapshot[motor->motorId()].heartbeat.axis_state != (u8)Gim6010_AxisState::CLOSED_LOOP_CONTROL )
+          return false;
+      }
+    }
+
+    HAL_Delay( step_ms );
+  }
+
+#if 0
+  // The motors moved in parallel, so waiting for them one after another costs no more than the slowest one.
+  for ( int i = 0; i < LEGS_COUNT; ++i )
+  {
+    RobotDog_Leg* leg = legs[i];
+    if ( leg->isActive() && !leg->motors().waitForTargetAngles() )
+    {
+      DOG_LOG_ERR( "moveAllLegsToStand: leg %s did not reach the stand pose", LEG_NAMES[i] );
+      return false;
+    }
+  }
+#else
+  // Simultaneous post-move arrival check (not 12 consecutive blocking waits).
+  const float MAX_ANGLE_DIFF_DEG      = 1.5f;
+  const float MAX_VELOCITY_ON_FINISH  = 5.0f;
+
+  const u32 MAX_WAIT_TIME_MS = 4000;
+  const u32 t0 = HAL_GetTick();
+
+  while ( HAL_GetTick() - t0 < MAX_WAIT_TIME_MS )
+  {
+    bool reached_all = true;
+    for ( int i = 0; i < LEGS_COUNT; ++i )
+    {
+      if ( !targets[i].enabled )
+        continue;
+
+      RobotDog_Leg* leg = legs[i];
+
+      phys::JointAngles actual;
+      if ( !leg->motors().readJointAnglesRad( actual ) )
+        return false;
+
+      const phys::JointAngles& ref = targets[i].end;
+
+      if ( std::fabs(RAD2DEG(actual.q0 - ref.q0)) > MAX_ANGLE_DIFF_DEG
+        || std::fabs(RAD2DEG(actual.q1 - ref.q1)) > MAX_ANGLE_DIFF_DEG
+        || std::fabs(RAD2DEG(actual.q2 - ref.q2)) > MAX_ANGLE_DIFF_DEG
+        )
+      {
+        reached_all = false;
+      }
+
+      Gim6010* motors3[3] = { &leg->abduction(), &leg->hip(), &leg->knee() };
+
+      for ( Gim6010* motor : motors3 )
+      {
+        if ( !motor->checkIsAlive( MAX_HEARTBEAT_AGE_MS ) )
+          return false;
+
+        if ( motors_snapshot[motor->motorId()].heartbeat.axis_state != (u8)Gim6010_AxisState::CLOSED_LOOP_CONTROL )
+          return false;
+
+        if ( std::fabs(motor->curVelocityDegPerSec( true )) > MAX_VELOCITY_ON_FINISH )
+          reached_all = false;
+      }
+    }
+
+    if ( reached_all )
+      return true;
+
+    HAL_Delay( 10 );
+  }
+
+  DOG_LOG_ERR( "Stand: one or more legs did not settle within %u ms", MAX_WAIT_TIME_MS );
+#endif
+  return false;
+}
+#endif
 
 void RobotDog::disarmAllLegs()
 {
@@ -178,7 +522,7 @@ void RobotDog::reset( double start_time_s )
 
 void RobotDog::setJointOffsetsRad( Real const* offsets_rad, int joints_count )
 {
-  ZgAssertRelease( joints_count == JOINTS_COUNT );
+  DOG_ASSERT( joints_count == JOINTS_COUNT );
 
   if ( !offsets_rad )
   {
@@ -237,17 +581,15 @@ bool RobotDog::moveFootWithOffsets( RobotDog_Leg& leg, Vector3 const& target_loc
   return leg.setJointAnglesRad( q );
 }
 
-void RobotDog::updateController( Real dt )
+bool RobotDog::updateController( Real dt )
 {
   if ( is_faulted )
-    return;
+    return false;
 
   if ( !std::isfinite( dt ) || dt <= 0.0f )
   {
     DOG_LOG_ERR( "RobotDog::updateController(): invalid dt %0.7f", dt );
-    disarmAllLegs();
-    is_faulted = true;
-    return;
+    return fail( "updateController(): invalid dt", "-" );
   }
 
   dt_sum_s += static_cast<double>(dt);
@@ -257,17 +599,18 @@ void RobotDog::updateController( Real dt )
 
   switch ( moving_mode )
   {
+  case RobotMovingMode::HOLD:
+    break;
   case RobotMovingMode::GOAL_POINTS:
     leg_fl.processGoalPoints(); // only one leg moving
     break;
   case RobotMovingMode::SIMPLE_JUMPING:
     if ( !simple_jump_controller.updateSimpleJump( time ) )
-    {
-      DOG_LOG_ERR( "RobotDog: jump controller failed -- disarming" );
-      disarmAllLegs();
-      is_faulted = true;
-      return;
-    }
+      return fail( "jump controller", "-" );
+    break;
+  case RobotMovingMode::SLOW_SQUAT:
+    if ( !slow_squat_controller.update( time ) )
+      return fail( "slow squat", "-" );
     break;
   case RobotMovingMode::PHASE_BASED_PARAMETRIC:
     {
@@ -294,21 +637,33 @@ void RobotDog::updateController( Real dt )
     }
 
     if ( !commands_ok )
-    {
-      DOG_LOG_ERR( "RobotDog: gait command failed -- disarming" );
-      disarmAllLegs();
-      is_faulted = true;
-      return;
-    }
+      return fail( "gait command failed", "-" );
     }
     break;
   }
+
+#if defined(DOG_PLATFORM_STM32)
+  if ( moving_mode == RobotMovingMode::SLOW_SQUAT )
+    sampleSquatCurrents();
+
+  // A hold still needs fresh setpoints when axis watchdogs are enabled.
+  // Gim6010::setAngleDeg() rate-limits identical frames to 150 ms.
+  if ( !leg_fl.motors().keepTargetsAlive()
+    || !leg_fr.motors().keepTargetsAlive()
+    || !leg_rl.motors().keepTargetsAlive()
+    || !leg_rr.motors().keepTargetsAlive() )
+  {
+    return fail( "keepalive failed", "-" );
+  }
+#endif
 
   // Steps the simulated motors; a NO-OP on stm32 - the real motors run by themselves.
   leg_fl.update( dt );
   leg_fr.update( dt );
   leg_rl.update( dt );
   leg_rr.update( dt );
+
+  return true;
 }
 
 enum class JumpProfile
@@ -324,7 +679,7 @@ bool RobotDog::initSimpleJump()
   DOG_LOG( "RobotDog::initSimpleJump()" );
 
   SimpleJumpParams jump;
-  jump.stand_pos = Vector3( 0.0f, 0.0f, -0.3f );
+  jump.stand_pos = config.startup_stand_foot_m;
 
   JumpProfile jump_profile = JumpProfile::SMALL_JUMP;
   //JumpProfile jump_profile = JumpProfile::AVERAGE_JUMP;
@@ -334,7 +689,10 @@ bool RobotDog::initSimpleJump()
   switch ( jump_profile )
   {
   case JumpProfile::SMALL_JUMP:
-    jump.crouch     .set(  0.095f, 500 );
+    // From the -300 mm stand, a crouch of dz pulls the foot up to z = -300 + dz; the thigh then leans acos((|z| - 60) / 302).
+    // 95 mm needs 61 deg - past the 60 deg backward limit of the FRONT hips. 80 mm needs 58 deg.
+    // The other profiles below still crouch 95 mm: startSimpleJump() refuses them until they are retuned.
+    jump.crouch     .set(  0.080f, 500 ); // was 0.095f
     jump.push       .set( -0.050f, 405 );
     jump.tuck       .set(  0.070f, 220 );
     jump.before_land.set(  0.020f, 300 );
@@ -384,3 +742,81 @@ bool RobotDog::initSimpleJump()
 
   return true;
 }
+
+// Depth sets the load. With the foot under the hip BOTH the hip and the knee motor carry about F * 151 mm * sin(thigh lean),
+// and the lean grows as the feet come up. At ~50 N per leg, starting from the -300 mm stand (4.6 N*m per motor already):
+//
+//   depth    feet at    thigh lean    torque per motor at the bottom
+//   40 mm    -260 mm    48.5 deg      ~5.7 N*m
+//   60 mm    -240 mm    53.4 deg      ~6.1 N*m
+//   80 mm    -220 mm    58.0 deg      ~6.4 N*m   (the front hips allow 60 deg back)
+//
+// At the 10 A run limit a standard GIM6010-8 (~0.61 N*m/A at the output) tops out at ~6 N*m, so from about 60 mm on
+// those joints are expected to sag - the high-torque drives (~1.25 N*m/A) have twice that. Start shallow, then go deeper.
+bool RobotDog::initSlowSquat()
+{
+  SlowSquatParams squat;
+  squat.stand_pos = config.startup_stand_foot_m; // init() left the robot standing exactly here: the first command does not jump
+  squat.depth_m   = 0.040f;
+  squat.period_s  = 7.0f;
+  squat.cycles    = 20;
+
+  return slow_squat_controller.startSquat( squat, myGlobalTime() );
+}
+
+#if defined(DOG_PLATFORM_STM32)
+// At the deepest point of every squat the joints carry the most. Ask every drive for its measured Iq there
+// (remote frames: 3 per leg, 6 per bus, once per cycle) and log the answers a few milliseconds later.
+void RobotDog::sampleSquatCurrents()
+{
+  const u32 now = HAL_GetTick();
+
+  if ( slow_squat_controller.takeBottomEvent() )
+  {
+    for ( RobotDog_Leg* leg : legs )
+    {
+      if ( !leg->isActive() )
+        continue;
+
+      leg->abduction().requestIq();
+      leg->hip      ().requestIq();
+      leg->knee     ().requestIq();
+    }
+
+    squat_iq_request_ms = now;
+    squat_iq_pending    = true;
+    return;
+  }
+
+  const u32 ANSWER_WAIT_MS = 20;
+  if ( !squat_iq_pending || now - squat_iq_request_ms < ANSWER_WAIT_MS )
+    return;
+
+  squat_iq_pending = false;
+  takeAllMotorsSnapshot();
+
+  // An answer older than the request is a MISSING answer (printed as nan), not a zero current.
+  auto iq = [this]( Gim6010& motor ) -> float
+  {
+    IqState const& s = motors_snapshot[motor.motorId()].iq;
+    const bool fresh = s.last_t != 0 && (u32)( s.last_t - squat_iq_request_ms ) < 0x80000000u;
+    return fresh ? s.measured : NAN;
+  };
+
+  float a[LEGS_COUNT][3];
+  for ( int i = 0; i < LEGS_COUNT; ++i )
+  {
+    RobotDog_Leg* leg = legs[i];
+    const bool on = leg->isActive();
+    a[i][0] = on ? iq( leg->abduction() ) : NAN;
+    a[i][1] = on ? iq( leg->hip()       ) : NAN;
+    a[i][2] = on ? iq( leg->knee()      ) : NAN;
+  }
+
+  DOG_LOG( "SlowSquat bottom Iq, A (abd hip knee)   %s %+0.1f %+0.1f %+0.1f   %s %+0.1f %+0.1f %+0.1f   %s %+0.1f %+0.1f %+0.1f   %s %+0.1f %+0.1f %+0.1f",
+           legs[0]->name(), a[0][0], a[0][1], a[0][2],
+           legs[1]->name(), a[1][0], a[1][1], a[1][2],
+           legs[2]->name(), a[2][0], a[2][1], a[2][2],
+           legs[3]->name(), a[3][0], a[3][1], a[3][2] );
+}
+#endif

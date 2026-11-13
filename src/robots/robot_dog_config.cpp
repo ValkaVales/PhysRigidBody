@@ -17,7 +17,6 @@ ActuatorConfig::ActuatorConfig(
   , Real stall_torque_nm
   , Real cont_torque_nm
   , Real gear_ratio
-  , bool inverted
 )
   : max_velocity_deg_s ( max_velocity_deg_s )
   , no_load_speed_deg_s ( no_load_speed_deg_s )
@@ -25,7 +24,6 @@ ActuatorConfig::ActuatorConfig(
   , stall_torque_nm     ( stall_torque_nm )
   , cont_torque_nm      ( cont_torque_nm )
   , gear_ratio         ( gear_ratio )
-  , inverted           ( inverted )
 {
   // A command ceiling at or above the no-load speed means zero torque at the ceiling.
   ZgAssert( no_load_speed_deg_s > max_velocity_deg_s );
@@ -43,10 +41,10 @@ Real ActuatorConfig::cornerSpeedDegS() const
 }
 
 
-LegJointConfigs::LegJointConfigs()
-  : abduction ( -108.0f, 105.0f )
-  , hip       (  -60.0f,  90.0f )
-  , knee      ( -135.0f, 135.0f )
+LegJointConfigs::LegJointConfigs( JointConfig const& abduction, JointConfig const& hip, JointConfig const& knee )
+  : abduction ( abduction )
+  , hip       ( hip )
+  , knee      ( knee )
 {
 }
 
@@ -90,19 +88,44 @@ LegJointConfigs::LegJointConfigs()
 // The joint itself needs about 3.6 N*m worst case (a foot 50 mm off the abduction axis under a
 // 3 g landing), so there is margin, but not much.
 LegActuatorConfigs::LegActuatorConfigs()
-  //             v_cmd   v_no_load  tau_peak  tau_stall  tau_cont  gear   inverted
-  : abduction (  600.0f,  1800.0f,     5.0f,    120.0f,     3.0f,   9.0f, false )
-  , hip       ( 1500.0f,  2280.0f,     9.0f,     25.0f,     5.0f,   8.0f, true  ) // 120 rpm = 720 deg/s nominal,  250 rpm = 1500 deg/s,  300 rpm = 1800 deg/s,  420 rpm = 2520 deg/s max
-  , knee      ( 1500.0f,  2280.0f,     9.0f,     25.0f,     5.0f,   8.0f, false )
+  //             v_cmd   v_no_load  tau_peak  tau_stall  tau_cont  gear
+  : abduction (  600.0f,  1800.0f,    12.0f,    120.0f,     6.0f,   9.0f )
+  , hip       ( 1500.0f,  2280.0f,     9.0f,     25.0f,     5.0f,   8.0f ) // 120 rpm = 720 deg/s nominal,  250 rpm = 1500 deg/s,  300 rpm = 1800 deg/s,  420 rpm = 2520 deg/s max
+  , knee      ( 1500.0f,  2280.0f,     9.0f,     25.0f,     5.0f,   8.0f )
 {
 }
 
 
+// Startup pose: the foot straight under the hip, at startup_stand_foot_m.z below the leg origin.
+// With equal links L = 151 mm and the 60 mm hip offset, the planar hip-to-foot distance is d = |z| - 60, the knee bend is 2*acos(d / 2L),
+// and BOTH the hip and the knee motor carry F * L * sin(bend / 2) - the knee motor sits in the hip and drives the absolute shin angle a2 = q1 + q2,
+// so with the foot under the hip the thigh and the shin lean by the same angle and each motor holds one lever arm.
+// At roughly 50 N per leg (22 kg robot), knees bent backward (q1 < 0: thigh leans back, q2 > 0):
+//
+//   z, mm    knee bend    q1 / q2, deg       torque per motor    to full extension
+//   -300       75 deg     -37.4 / +74.7      4.6 N*m             62 mm   <- current: the same point as the jump's stand_pos
+//   -320       61 deg     -30.6 / +61.2      3.8 N*m             42 mm
+//   -330       53 deg     -26.6 / +53.2      3.4 N*m             32 mm
+//   -340       44 deg     -22.0 / +44.0      2.8 N*m             22 mm
+//
+// The GIM6010-8 continuous rating is ~5 N*m: -300 is fine for tests on the stand, but a long HOLD on the floor sits close to it;
+// -330 keeps the motors well inside it while the legs stay clearly bent.
 RobotDogConfig::RobotDogConfig()
-  : front_knee ( KneeBend::BACKWARD )
+  // q0 > 0 swings the foot toward +y = to the right (see LegAxisSigns), so +q0 is INWARD for a left leg and OUTWARD for a right one.
+  // Inward the body stops the leg at about 60 deg - the soft limit currently sits right at that stop.
+  // Hip: q1 > 0 is forward. A front thigh can lean back only 60 deg, a rear one only 60 deg forward.
+  //                       min       max
+  : abduction_left  ( -105.0f,   60.0f )
+  , abduction_right (  -60.0f,  105.0f )
+  , hip_front       (  -60.0f,   90.0f )
+  , hip_rear        (  -90.0f,   60.0f )
+  , knee            ( -135.0f,  135.0f )
+
+  , front_knee ( KneeBend::BACKWARD )
   , rear_knee  ( KneeBend::BACKWARD )
 
   , foot_radius_mm ( 28.0f )
+  , startup_stand_foot_m ( 0.0f, 0.0f, -0.33f )
 
   , leg_origin_fl_mm (  250.0f, -170.0f, 400.0f )
   , leg_origin_fr_mm (  250.0f,  170.0f, 400.0f )
@@ -110,6 +133,18 @@ RobotDogConfig::RobotDogConfig()
   , leg_origin_rr_mm ( -250.0f,  170.0f, 400.0f )
 {
   // leg_kinematics defaults already describe the current leg:
-  // hip_offset (0, 0, -60) mm, thigh 151 mm, shin 151 mm,
-  // joint axis signs (+1, -1, -1), knee backward.
+  // hip_offset (0, 0, -60) mm, thigh 151 mm, shin 139 mm,
+  // joint axis signs (+1, +1, +1), knee backward.
+}
+
+LegJointConfigs RobotDogConfig::legJoints( DogLegId leg ) const
+{
+  const bool front = (leg == DogLegId::FrontLeft) || (leg == DogLegId::FrontRight);
+  const bool left  = (leg == DogLegId::FrontLeft) || (leg == DogLegId::RearLeft);
+
+  return LegJointConfigs(
+      left  ? abduction_left : abduction_right
+    , front ? hip_front      : hip_rear
+    , knee
+  );
 }

@@ -21,14 +21,17 @@
 #if defined(DOG_PLATFORM_PC)
 
   #include <stdio.h>
+  #include <zygo/core/assert.h>
   #define DOG_LOG( fmt, ... )     printf( fmt "\r\n", ##__VA_ARGS__ )
   #define DOG_LOG_ERR( fmt, ... ) printf( "ERROR:  " fmt "\r\n", ##__VA_ARGS__ )
+  #define DOG_ASSERT( expr )      ZgAssert( expr )
 
 #else // DOG_PLATFORM_STM32
 
   #include <Dbg/dbg.h>
   #define DOG_LOG( fmt, ... )     logg  ( fmt, ##__VA_ARGS__ )
   #define DOG_LOG_ERR( fmt, ... ) logErr( fmt, ##__VA_ARGS__ )
+  #define DOG_ASSERT( expr )      MyAssert( expr )
 
 #endif
 
@@ -49,13 +52,17 @@ void dogDelayMs( unsigned ms );
 //   struct Setup;                                    // platform-specific wiring
 //   using Motor = ...;                               // MotorJointController / Gim6010
 //
-//   LegActuators*( Setup const& setup, RobotDogConfig const& config );
-//     - Setup carries only the WIRING (sim motor pointers / CAN ids, addons);
-//       joint limits and physical actuator parameters come from the config
+//   LegActuators*( Setup const& setup, RobotDogConfig const& config, LegJointConfigs const& joints );
+//     - Setup carries only the WIRING (sim motor pointers / CAN ids, addons, inversion);
+//       physical actuator parameters come from the config, joint limits from the leg's own
+//       LegJointConfigs (RobotDogConfig::legJoints), which is a temporary: copy it, do not keep a reference
 //
 //   bool isEnabled() const;                          // false for inactive/fake hardware legs
 //
-//   void init();                                     // bring motors to a working state; no-op in sim
+//   Start-up differs per platform - see RobotDog::init():
+//     stm32: staged across all legs - resetHipKnee / resetAbduction / startAbductionIndexSearch /
+//            prepareForClosedLoop / requestClosedLoop / confirmHold, and keepTargetsAlive() every tick;
+//     sim:   moveToJointAnglesSlowly() per leg.
 //   void update( Real dt );                          // per-tick motor simulation; no-op on hw
 //
 //   bool readJointAnglesRad( phys::JointAngles& q ); // false if encoder data is stale (never in sim)
