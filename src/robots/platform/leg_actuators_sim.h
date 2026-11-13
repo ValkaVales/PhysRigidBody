@@ -74,6 +74,9 @@ private:
   phys::JointAngles dest_q;
   bool has_dest_q = false;
 
+  // Gravity feed-forward handed down by RobotDog_Leg - stored, not applied (see setTorqueFeedForwardNm()).
+  LegActuatorTorques torque_ff;
+
 public:
   // Same signature as LegActuatorsGim (see dog_platform.h). The joint limits are not needed here:
   // the plant builder has already put them on the hinges (LegSimPlant::createJointsAndMotors()).
@@ -92,6 +95,15 @@ public:
   // Command all three joints at once.
   bool setJointAnglesRad( phys::JointAngles const& q );
   bool moveToJointAnglesSlowly( phys::JointAngles const& target_q, Real velocity_deg_s );
+
+  // Same interface as LegActuatorsGim. Stored only: the sim servo is a velocity constraint inside the physics engine
+  // with no position-loop stiffness to sag through, so there is nothing for the feed-forward to correct.
+  // On the robot the feed-forward removes the sag; here there never was any - both end up at the commanded pose.
+  void setTorqueFeedForwardNm( LegActuatorTorques const& tau ) { torque_ff = tau; }
+  LegActuatorTorques const& torqueFeedForwardNm() const { return torque_ff; }
+
+  // The pose last commanded; false until anything has been commanded.
+  bool lastCommandedJointAnglesRad( phys::JointAngles& q ) const { q = dest_q; return has_dest_q; }
 
   // The sim motors converge on their own in update(); nothing to wait for.
   bool waitForTargetAngles() { return true; }
