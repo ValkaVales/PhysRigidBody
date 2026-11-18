@@ -105,6 +105,12 @@ public:
   // The pose last commanded; false until anything has been commanded.
   bool lastCommandedJointAnglesRad( phys::JointAngles& q ) const { q = dest_q; return has_dest_q; }
 
+  // What the motors push with now, N*m at the output, in the actuator frame: the torques the engine's hinge motors applied
+  // (HingeJoint::motorTorque()), mapped through the belt the same way the gravity feed-forward is (LegTransmission).
+  // Same interface as LegActuatorsGim, where it is Iq * Kt; the leg calibration learns the sign of every drive itself.
+  // Always fresh in the sim, so max_age_ms is not needed.
+  bool readDriveTorquesNm( LegActuatorTorques& tau, u32 max_age_ms ) const;
+
   // The sim motors converge on their own in update(); nothing to wait for.
   bool waitForTargetAngles() { return true; }
 

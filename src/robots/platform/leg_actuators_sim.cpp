@@ -78,6 +78,17 @@ bool LegActuatorsSim::moveToJointAnglesSlowly( phys::JointAngles const& target_q
   return true;
 }
 
+bool LegActuatorsSim::readDriveTorquesNm( LegActuatorTorques& tau, u32 max_age_ms ) const
+{
+  (void)max_age_ms;
+
+  // The plant's hinges are the JOINTS (q0, q1, q2 relative to the thigh); the drives sit behind the belt - see the top of the header.
+  tau = LegTransmission::jointToActuatorTorques( static_cast<Real>( motor0->hinge().motorTorque() ),
+                                                 static_cast<Real>( motor1->hinge().motorTorque() ),
+                                                 static_cast<Real>( motor2->hinge().motorTorque() ) );
+  return true;
+}
+
 
 // ------------------------------------------------------------------------------------------------- actuator space
 

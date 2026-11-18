@@ -84,6 +84,15 @@
     <ClCompile Include="src\robots\slow_squat.cpp">
       <Filter>robots</Filter>
     </ClCompile>
+    <ClCompile Include="src\robots\leg_calibration.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\legs_joint_ramp.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robots\straight_legs.cpp">
+      <Filter>robots</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\main\world.h">
@@ -141,6 +150,18 @@
       <Filter>robots</Filter>
     </ClInclude>
     <ClInclude Include="src\robots\slow_squat.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\leg_calibration.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\leg_transmission.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\legs_joint_ramp.h">
+      <Filter>robots</Filter>
+    </ClInclude>
+    <ClInclude Include="src\robots\straight_legs.h">
       <Filter>robots</Filter>
     </ClInclude>
   </ItemGroup>

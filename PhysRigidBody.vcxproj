@@ -144,6 +144,8 @@
     <ClCompile Include="src\robots\gait_generator.cpp" />
     <ClCompile Include="src\robots\gait_generator_slope.cpp" />
     <ClCompile Include="src\robots\gait_generator_touchdown.cpp" />
+    <ClCompile Include="src\robots\legs_joint_ramp.cpp" />
+    <ClCompile Include="src\robots\leg_calibration.cpp" />
     <ClCompile Include="src\robots\leg_kinematics.cpp" />
     <ClCompile Include="src\robots\platform\dog_platform_pc.cpp" />
     <ClCompile Include="src\robots\platform\leg_actuators_sim.cpp" />
@@ -156,6 +158,7 @@
     <ClCompile Include="src\robots\robot_dog_leg_goalpoints.cpp" />
     <ClCompile Include="src\robots\simple_jump.cpp" />
     <ClCompile Include="src\robots\slow_squat.cpp" />
+    <ClCompile Include="src\robots\straight_legs.cpp" />
     <ClCompile Include="src\robots\terrain_estimator.cpp" />
     <ClCompile Include="src\simple_robots_for_test\robot1_simple.cpp" />
   </ItemGroup>
@@ -167,7 +170,10 @@
     <ClInclude Include="src\robots\dog_platform.h" />
     <ClInclude Include="src\robots\gait_generator.h" />
     <ClInclude Include="src\robots\legs_group.h" />
+    <ClInclude Include="src\robots\legs_joint_ramp.h" />
+    <ClInclude Include="src\robots\leg_calibration.h" />
     <ClInclude Include="src\robots\leg_kinematics.h" />
+    <ClInclude Include="src\robots\leg_transmission.h" />
     <ClInclude Include="src\robots\platform\leg_actuators_sim.h" />
     <ClInclude Include="src\robots\platform\motor_joint_controller.h" />
     <ClInclude Include="src\robots\platform\robot_dog_sim.h" />
@@ -177,6 +183,7 @@
     <ClInclude Include="src\robots\robot_dog_leg.h" />
     <ClInclude Include="src\robots\simple_jump.h" />
     <ClInclude Include="src\robots\slow_squat.h" />
+    <ClInclude Include="src\robots\straight_legs.h" />
     <ClInclude Include="src\robots\terrain_estimator.h" />
     <ClInclude Include="src\simple_robots_for_test\robot1_simple.h" />
   </ItemGroup>
