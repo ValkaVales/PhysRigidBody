@@ -26,10 +26,10 @@ RobotDog_Leg::HipZeroCalibParams::HipZeroCalibParams()
 RobotDog_Leg::ShinZeroCalibParams::ShinZeroCalibParams()
   : expected_span_deg   ( 283.40f )
   , span_tolerance_deg  (  15.0f )
-  , stop_repeat_tol_deg ( 2.0f )
-  , max_zero_shift_deg  ( 30.0f )
-  , max_hip_drift_deg   ( 2.0f )
-  , margin_deg          ( 3.0f )   // indent from the stops for the new software limits
+  , stop_repeat_tol_deg (   2.0f )
+  , max_zero_shift_deg  (  30.0f )
+  , max_hip_drift_deg   (   2.0f )
+  , margin_deg          (   3.0f )   // indent from the stops for the new software limits
   , release_motors_on_abort ( true )
 {
 }

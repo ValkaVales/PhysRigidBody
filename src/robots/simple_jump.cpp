@@ -66,11 +66,11 @@ bool SimpleJumpController::allActiveLegsReached( Vector3 const& target, Real& ma
 
     Vector3 current_pos;
     if ( !leg->readFootPosition( current_pos ) )
-{
+    {
       ++feedback_errors;
       all_reached = false;
       continue;
-}
+    }
 
     Real distance = current_pos.distTo( target );
     if ( distance > max_distance_m )

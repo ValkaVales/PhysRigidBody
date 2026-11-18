@@ -18,12 +18,12 @@ ActuatorConfig::ActuatorConfig(
   , Real cont_torque_nm
   , Real gear_ratio
 )
-  : max_velocity_deg_s ( max_velocity_deg_s )
+  : max_velocity_deg_s  ( max_velocity_deg_s )
   , no_load_speed_deg_s ( no_load_speed_deg_s )
-  , max_torque_nm      ( max_torque_nm )
+  , max_torque_nm       ( max_torque_nm )
   , stall_torque_nm     ( stall_torque_nm )
   , cont_torque_nm      ( cont_torque_nm )
-  , gear_ratio         ( gear_ratio )
+  , gear_ratio          ( gear_ratio )
 {
   // A command ceiling at or above the no-load speed means zero torque at the ceiling.
   ZgAssert( no_load_speed_deg_s > max_velocity_deg_s );
@@ -89,7 +89,7 @@ LegJointConfigs::LegJointConfigs( JointConfig const& abduction, JointConfig cons
 // 3 g landing), so there is margin, but not much.
 LegActuatorConfigs::LegActuatorConfigs()
   //             v_cmd   v_no_load  tau_peak  tau_stall  tau_cont  gear
-  : abduction (  600.0f,  1800.0f,    12.0f,    120.0f,     6.0f,   9.0f )
+  : abduction (  600.0f,  1800.0f,    15.0f,    120.0f,     6.0f,   9.0f )
   , hip       ( 1500.0f,  2280.0f,     9.0f,     25.0f,     5.0f,   8.0f ) // 120 rpm = 720 deg/s nominal,  250 rpm = 1500 deg/s,  300 rpm = 1800 deg/s,  420 rpm = 2520 deg/s max
   , knee      ( 1500.0f,  2280.0f,     9.0f,     25.0f,     5.0f,   8.0f )
 {
@@ -97,19 +97,22 @@ LegActuatorConfigs::LegActuatorConfigs()
 
 
 // Startup pose: the foot straight under the hip, at startup_stand_foot_m.z below the leg origin.
-// With equal links L = 151 mm and the 60 mm hip offset, the planar hip-to-foot distance is d = |z| - 60, the knee bend is 2*acos(d / 2L),
-// and BOTH the hip and the knee motor carry F * L * sin(bend / 2) - the knee motor sits in the hip and drives the absolute shin angle a2 = q1 + q2,
-// so with the foot under the hip the thigh and the shin lean by the same angle and each motor holds one lever arm.
-// At roughly 50 N per leg (22 kg robot), knees bent backward (q1 < 0: thigh leans back, q2 > 0):
+// Links: thigh 151 mm, shin 139 mm, hip offset 60 mm. The planar hip-to-foot distance is d = |z| - 60; the leg is straight at |z| = 350.
+// With the foot under the hip the ground force passes through the hip joint, so tau_q1 = 0 - and because the knee motor sits in the hip
+// and drives the absolute shin angle a2 = q1 + q2, the hip and the knee motor then carry the SAME torque:
+// F * (horizontal distance from the hip to the knee) = F * 151 mm * sin|q1|.
+// At 54 N per leg (22 kg robot on four legs), knees bent backward (q1 < 0: thigh leans back, q2 > 0 is the knee bend):
 //
-//   z, mm    knee bend    q1 / q2, deg       torque per motor    to full extension
-//   -300       75 deg     -37.4 / +74.7      4.6 N*m             62 mm   <- current: the same point as the jump's stand_pos
-//   -320       61 deg     -30.6 / +61.2      3.8 N*m             42 mm
-//   -330       53 deg     -26.6 / +53.2      3.4 N*m             32 mm
-//   -340       44 deg     -22.0 / +44.0      2.8 N*m             22 mm
+//   z, mm    q1 / q2, deg       torque per motor    to full extension
+//   -300     -32.6 / +68.4      4.4 N*m             50 mm
+//   -320     -25.1 / +52.6      3.5 N*m             30 mm
+//   -330     -20.5 / +42.8      2.9 N*m             20 mm   <- current
+//   -340     -14.5 / +30.2      2.0 N*m             10 mm
 //
-// The GIM6010-8 continuous rating is ~5 N*m: -300 is fine for tests on the stand, but a long HOLD on the floor sits close to it;
-// -330 keeps the motors well inside it while the legs stay clearly bent.
+// (This table used to be computed for two equal 151 mm links - the shins are 12 mm shorter now - and showed 32 mm of reserve at -330.)
+//
+// The GIM6010-8 continuous rating is ~5 N*m: -330 keeps the motors well inside it.
+// The price is the reserve: 20 mm to a straight leg is all a gait has for reaching down or back before the IK clamps the target.
 RobotDogConfig::RobotDogConfig()
   // q0 > 0 swings the foot toward +y = to the right (see LegAxisSigns), so +q0 is INWARD for a left leg and OUTWARD for a right one.
   // Inward the body stops the leg at about 60 deg - the soft limit currently sits right at that stop.
@@ -127,10 +130,10 @@ RobotDogConfig::RobotDogConfig()
   , foot_radius_mm ( 28.0f )
   , startup_stand_foot_m ( 0.0f, 0.0f, -0.33f )
 
-  , leg_origin_fl_mm (  250.0f, -170.0f, 400.0f )
-  , leg_origin_fr_mm (  250.0f,  170.0f, 400.0f )
-  , leg_origin_rl_mm ( -250.0f, -170.0f, 400.0f )
-  , leg_origin_rr_mm ( -250.0f,  170.0f, 400.0f )
+  , leg_origin_fl_mm (  304.0f, -178.5f, 380.0f )
+  , leg_origin_fr_mm (  304.0f,  178.5f, 380.0f )
+  , leg_origin_rl_mm ( -304.0f, -178.5f, 380.0f )
+  , leg_origin_rr_mm ( -304.0f,  178.5f, 380.0f )
 
   , body_mass_kg      ( 22.0f )
   , gravity_ff_scale  (  1.0f )
@@ -140,6 +143,13 @@ RobotDogConfig::RobotDogConfig()
   , com_y_mm ( 0.0f )
 
   , gravity_ff_stance_ramp ( 0.15f )
+
+  , fault_landing_enabled     ( true )
+  , fault_landing_foot_z_m    ( -0.20f )
+  , fault_landing_speed_m_s   (  0.05f )
+  , fault_landing_max_shift_m (  0.08f )
+  , fault_landing_max_load    (  0.85f )
+  , fault_landing_settle_s    (  0.6f )
 {
   // leg_kinematics defaults already describe the current leg:
   // hip_offset (0, 0, -60) mm, thigh 151 mm, shin 139 mm,

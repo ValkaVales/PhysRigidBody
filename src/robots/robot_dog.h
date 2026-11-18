@@ -46,9 +46,15 @@ private:
   // Motor currents sampled at the bottom of every squat (see sampleSquatCurrents()).
   bool squat_iq_pending    = false;
   u32  squat_iq_request_ms = 0;
+
+  // After a fault: the IDLE request is repeated until every drive confirms it (see serviceFault()).
+  u32  disarm_retry_ms     = 0;
+  u32  disarm_report_ms    = 0;
+  bool disarm_confirmed    = false;
 #endif
 
   bool is_faulted;
+  bool init_completed; // init() has succeeded: the robot is armed and standing (what a soft landing needs)
   double dt_sum_s;
 
   // What latched the fault: "what (leg X)". Empty while not faulted. For the operator screen.
@@ -58,17 +64,63 @@ private:
   // because that is exactly where the init of every mode expects the robot to be.
   struct ModeTransition
   {
-    bool            active = false;
+    // Leaving a running gait (see beginGaitStop()): the stride fades out, every foot steps to its neutral point,
+    // and the feet go to the stand only right after a touchdown - all four feet down, the body still.
+    bool            pending = false;
+    double          pending_deadline_s = 0.0;    // no such moment by then (a gait without a four-feet window) - go anyway
+    bool            leg_settled  [LEGS_COUNT];   // the leg has landed since the stride reached zero
+    bool            leg_was_swing[LEGS_COUNT];
+
+    bool            active = false;              // the feet are travelling to the stand pose (HOLD meanwhile)
     RobotMovingMode target = RobotMovingMode::HOLD;
+    bool            set_gait    = false;         // target is the gait: start it with target_gait (else with the params it has)
+    DogGaitType     target_gait = DogGaitType::CUSTOM;
     double          start_time_s = 0.0;
     double          duration_s   = 0.0;
     Vector3         start_foot_m[LEGS_COUNT]; // leg-local, where every foot was commanded when the switch began
+    Real            start_weight[LEGS_COUNT];    // support weights at that moment; ramped to 1 together with the move
   } transition;
 
+  // Soft landing after a run-time fault (see startFaultLanding()): the body is lowered before the drives are released.
+  // Three stages on one clock: PLANT - a foot that was in the air comes straight down to the others;
+  // LOWER - all feet are pulled up towards the body (and shifted along it, see RobotDogConfig::fault_landing_max_shift_m);
+  // SETTLE - the pose is held while the gravity feed-forward fades out. Then every drive goes IDLE.
+  struct FaultLanding
+  {
+    bool    active = false;
+    bool    replan = false;            // a leg has dropped out: plan again, for those that are left
+    double  first_start_time_s = 0.0;  // when the fault came (the plan below may be a later one)
+    double  start_time_s      = 0.0;
+    double  plant_duration_s  = 0.0;   // 0 = nothing to plant
+    double  lower_duration_s  = 0.0;   // 0 = the feet cannot come up at all
+    double  settle_duration_s = 0.0;
+    bool    follows     [LEGS_COUNT];  // the leg still takes part; a leg that cannot is left holding where it is
+    Vector3 start_foot_m[LEGS_COUNT];  // leg-local: where the foot was commanded when the fault came
+    Vector3 plant_foot_m[LEGS_COUNT];  // the same point on the ground plane
+    Vector3 end_foot_m  [LEGS_COUNT];  // pulled up, shifted
+    Real    start_weight[LEGS_COUNT];  // support weights when the plan was made; a planted foot ramps to 1
+    Real    ff_level = 0.0f;           // the feed-forward level when the plan was made
+    Real    cur_weight  [LEGS_COUNT];  // ... and as of the last tick: where a new plan starts from
+    Real    cur_ff_level = 0.0f;
+  } fault_landing;
+
   // The gait does not start where the stand ends (other height, feet at their step positions):
-  // after a runtime switch its foot targets are blended in from the stand pose over GAIT_BLEND_IN_S.
+  // after a runtime switch its foot targets are blended in from the stand pose (see enterMode()).
   bool   gait_blend_active = false;
   double gait_blend_start_s = 0.0;
+  double gait_blend_duration_s = 1.5;
+
+  // Slip-free stride fade (see correctStrideFade()): horizontal offset of every foot on top of the gait's target.
+  struct StrideFadeState
+  {
+    Real   offset_x [LEGS_COUNT];
+    Real   offset_y [LEGS_COUNT];
+    Real   liftoff_x[LEGS_COUNT]; // the offset at lift-off; it fades out during the swing
+    Real   liftoff_y[LEGS_COUNT];
+    bool   was_swing[LEGS_COUNT];
+    Real   prev_scale;
+    bool   valid = false;
+  } stride_fade;
 
   // Gravity feed-forward fade level, 0..1 (see updateGravityFeedForward()).
   Real gravity_ff_level;
@@ -107,6 +159,9 @@ public:
 
   bool isFaulted() const { return is_faulted; }
 
+  // Faulted, but the drives are still on: the body is being lowered (RobotDogConfig::fault_landing_*). A few seconds, then IDLE.
+  bool isLanding() const { return fault_landing.active; }
+
   RobotMovingMode movingMode() const { return moving_mode; }
 
   // RAW switch: only changes the mode variable - no transition, no init of the new mode.
@@ -115,10 +170,19 @@ public:
 
   // Safe switch at run time (buttons, a remote): all feet first move to the stand pose (HOLD meanwhile),
   // then the new mode is started exactly as init() would start it - the squat and the jump from the stand, the gait blended in.
+  // Out of a running gait the robot first finishes its steps (see beginGaitStop()), which takes up to ~2.5 step periods.
   // A request during a transition retargets it. Refused when faulted.
+  //
+  // requestMovingMode( PHASE_BASED_PARAMETRIC ) starts the gait with the params the generator already has;
+  // requestGait() starts it with a preset. Another gait while walking = stop, stand, start the new one.
   bool requestMovingMode( RobotMovingMode mode );
-  bool isChangingMode() const { return transition.active; }
-  RobotMovingMode requestedMode() const { return transition.active ? transition.target : moving_mode; }
+  bool requestGait( DogGaitType type );
+  bool isChangingMode() const { return transition.pending || transition.active; }
+  bool isFinishingSteps() const { return transition.pending; } // leaving a gait, still walking (see beginGaitStop())
+  RobotMovingMode requestedMode() const { return isChangingMode() ? transition.target : moving_mode; }
+
+  DogGaitType gaitType() const { return gait.targetParams().gait_type; }
+  DogGaitType requestedGait() const { return ( isChangingMode() && transition.set_gait ) ? transition.target_gait : gaitType(); }
 
   // "" while healthy; after a fault - what failed and on which leg.
   char const* lastError() const { return last_error; }
@@ -159,27 +223,50 @@ public:
 
   void disarmAllLegs();
 
+  // After a fault the drives get their IDLE request ONCE, from fail(). If that frame is lost - the TX FIFO was full,
+  // the bus was in bus-off at that very moment - the drive stays in closed loop, holding its last target, while the screen says "disarmed".
+  // This repeats the request a few times a second to every drive whose heartbeat does not show IDLE, and reports the outcome.
+  // updateController() calls it by itself once faulted; a loop that no longer calls updateController() (App::faultLoop) calls it directly.
+  // Does nothing while the robot is healthy, and nothing at all in the simulator.
+  void serviceFault();
+
 private:
   bool moveFootWithOffsets( RobotDog_Leg& leg, Vector3 const& target_local_pos_m, int leg_index );
 
   // Ramps every active leg from its current pose to config.startup_stand_foot_m, all legs together, then waits for every motor.
   bool moveAllLegsToStand();
 
-  // Logs what failed and on which leg ("-" = not leg-specific), disarms everything, latches the fault. Start-up and run time alike.
+  // Logs what failed and on which leg ("-" = not leg-specific) and latches the fault. Start-up and run time alike.
+  // A robot that was up and running is first lowered to the floor (startFaultLanding()); anything else is disarmed at once.
   bool fail( char const* what, char const* leg_name );
 
+  bool startFaultLanding();              // false = nothing to lower or nobody to do it - disarm right away
+  bool planFaultLanding( double time );  // the way down for the legs in fault_landing.follows[], from where they are commanded now
+  void updateFaultLanding( Real dt );    // one control tick of it; ends with finishFault()
+  void dropLandingLeg( int leg_index, char const* why );
+  void finishFault();                    // every drive to IDLE, and the repeats until they confirm (serviceFault())
+
   // Mode switching (see requestMovingMode()).
+  bool requestMode( RobotMovingMode mode, bool set_gait, DogGaitType gait_type );
+  void beginGaitStop( double time );
+  void updateGaitStop( double time );       // while pending: starts the transition at the right moment
+  void startModeTransition( double time );  // the feet to the stand pose, from wherever they are commanded
+  Real transitionProgress( double time ) const;
   bool updateModeTransition( double time );
   bool enterMode( RobotMovingMode mode, double time ); // the mode-specific start, from the stand pose
   bool moveLegsToFootTargets( Vector3 const targets_m[LEGS_COUNT] ); // per-leg targets; all IK first, then all commands
   bool commandedFootPosition( RobotDog_Leg& leg, Vector3& out_local_m ); // FK of the last commanded pose
   Real gaitBlendIn( double time ) const; // 0 -> 1 after a runtime switch into the gait; 1 otherwise
+  void correctStrideFade( Vector3 targets_m[LEGS_COUNT], double time );
 
   bool initSimpleJump();
   bool initSlowSquat();
 
   // Splits the weight between the standing legs and hands every leg its share; fades in and out with the mode.
   void updateGravityFeedForward( Real dt, double time );
+
+  // The split itself: level 0..1 of the full weight, weights[i] 0..1 - how much leg i may carry.
+  void applyGravityFeedForward( Real level, Real const weights[LEGS_COUNT] );
 
   // How much of the weight leg may carry right now, 0..1: 1 standing, 0 in swing, a smooth ramp around touchdown and lift-off.
   Real legSupportWeight( DogLegId leg_id, double time ) const;
