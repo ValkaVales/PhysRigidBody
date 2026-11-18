@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <algorithm>
 
 #if defined(DOG_PLATFORM_STM32)
@@ -27,7 +28,10 @@ RobotDog::RobotDog( RobotDogSetup const& setup, RobotDogConfig const& config, Ro
 
   , simple_jump_controller ( leg_fl, leg_fr, leg_rl, leg_rr )
   , slow_squat_controller  ( leg_fl, leg_fr, leg_rl, leg_rr )
+  , straight_legs_controller ( leg_fl, leg_fr, leg_rl, leg_rr )
+  , leg_calibration_controller ( leg_fl, leg_fr, leg_rl, leg_rr )
 
+  , is_stopped ( false )
   , is_faulted ( false )
   , init_completed ( false )
   , dt_sum_s ( 0.0 )
@@ -39,6 +43,23 @@ RobotDog::RobotDog( RobotDogSetup const& setup, RobotDogConfig const& config, Ro
     joint_offsets_rad[i] = 0.0f;
 
   last_error[0] = '\0';
+  last_error_what[0] = '\0';
+  last_error_leg[0]  = '\0';
+  lie_down_reason[0]  = '\0';
+  hold_only_reason[0] = '\0';
+
+  for ( int i = 0; i < LEGS_COUNT; ++i )
+  {
+    const Real trim_mm = setup.leg_length_trim_mm[i];
+
+    if ( !std::isfinite( trim_mm ) || std::fabs( trim_mm ) > MAX_LEG_LENGTH_TRIM_MM )
+    {
+      DOG_LOG_ERR( "RobotDog: length trim %0.1f mm of %s is implausible (at most +-%0.0f) - ignored", trim_mm, legs[i]->name(), MAX_LEG_LENGTH_TRIM_MM );
+      continue;
+    }
+
+    legs[i]->setLengthTrimMm( trim_mm );
+  }
 }
 
 RobotDog::~RobotDog()
@@ -65,23 +86,107 @@ bool RobotDog::fail( char const* what, char const* leg_name )
 
   // Keep the FIRST cause: everything after it is a consequence.
   if ( first_fault )
+  {
     snprintf( last_error, sizeof(last_error), "%s (leg %s)", what, leg_name );
+    snprintf( last_error_what, sizeof(last_error_what), "%s", what );
+    snprintf( last_error_leg , sizeof(last_error_leg ), "%s", leg_name );
+  }
 
-  // A robot that was up and running comes down gently first. Planned BEFORE the transition flags below are cleared:
+  // A robot that was up and running comes down gently first. Planned BEFORE the transition flags are cleared (in stop()):
   // the plan wants to know what every leg was carrying at this very moment.
-  const bool landing = first_fault && startFaultLanding();
+  // Already stopped - an earlier fault, a lie down in progress or done: whatever is going on simply goes on.
+  const bool landing = !is_stopped && startFaultLanding();
 
-  DOG_LOG_ERR( "RobotDog: %s FAILED (leg %s) - %s", what, leg_name, landing ? "lowering the body, then disarming" : "disarming everything" );
+  DOG_LOG_ERR( "RobotDog: %s FAILED (leg %s) - %s", what, leg_name,
+               landing              ? "lowering the body, then disarming"
+             : fault_landing.active ? "the body is already on its way down"
+             :                        "disarming everything" );
 
   is_faulted = true;
+  stop();
+
+  return false;
+}
+
+void RobotDog::stop()
+{
+  is_stopped = true;
   transition.active = false;
   transition.pending = false;
 
-  // Still lowering (a second failure while a landing runs changes nothing): the drives are released when it ends.
+  // Still lowering (a failure while a landing runs changes nothing): the drives are released when it ends.
   if ( !fault_landing.active )
     finishFault();
+}
 
-  return false;
+bool RobotDog::requestLieDown( char const* why )
+{
+  if ( !why )
+    why = "";
+
+  // Already down or on the way - fine. Faulted - the fault has done the same thing; said quietly: this is the button people hammer.
+  if ( is_stopped )
+    return !is_faulted;
+
+  if ( !init_completed )
+  {
+    DOG_LOG_ERR( "RobotDog::requestLieDown( %s ): refused - the robot has not been started", why );
+    return false;
+  }
+
+  snprintf( lie_down_reason, sizeof(lie_down_reason), "%s", why );
+
+  // Planned BEFORE the transition flags are cleared, exactly as after a fault (see fail()).
+  const bool landing = startFaultLanding();
+
+  if ( landing )
+    DOG_LOG( "RobotDog: lying down (%s) - lowering the body, then disarming", why );
+  else
+    DOG_LOG_ERR( "RobotDog: lying down (%s) - the body CANNOT be lowered, disarming at once", why );
+
+  stop();
+  return true;
+}
+
+void RobotDog::abortNow( char const* why )
+{
+  if ( !why )
+    why = "";
+
+  if ( !is_faulted )
+  {
+    snprintf( last_error, sizeof(last_error), "%s", why );
+    snprintf( last_error_what, sizeof(last_error_what), "%s", why );
+    snprintf( last_error_leg , sizeof(last_error_leg ), "-" );
+  }
+
+  DOG_LOG_ERR( "RobotDog: %s - disarming everything at once", why );
+
+  is_faulted = true;
+  fault_landing.active = false; // a landing in progress included: asked to let go, it lets go
+  stop();
+}
+
+void RobotDog::restrictToHold( char const* why )
+{
+  if ( !why || !why[0] )
+  {
+    if ( hold_only_reason[0] )
+      DOG_LOG( "RobotDog: every mode is allowed again (was HOLD only: %s)", hold_only_reason );
+
+    hold_only_reason[0] = '\0';
+    return;
+  }
+
+  if ( strncmp( hold_only_reason, why, sizeof(hold_only_reason) - 1 ) == 0 )
+    return; // already, for the same reason
+
+  snprintf( hold_only_reason, sizeof(hold_only_reason), "%s", why );
+  DOG_LOG( "RobotDog: HOLD only from now on (%s)", hold_only_reason );
+
+  // Out of whatever it is doing or about to do; a walk finishes its steps first.
+  if ( !is_stopped && requestedMode() != RobotMovingMode::HOLD )
+    requestMovingMode( RobotMovingMode::HOLD );
 }
 
 void RobotDog::finishFault()
@@ -102,16 +207,18 @@ void RobotDog::finishFault()
 void RobotDog::serviceFault()
 {
 #if defined(DOG_PLATFORM_STM32)
-  if ( !is_faulted || fault_landing.active ) // still lowering the body: nothing has been asked to go IDLE yet
+  if ( !is_stopped || fault_landing.active ) // still lowering the body: nothing has been asked to go IDLE yet
     return;
 
-  const u32 now = HAL_GetTick();
-  if ( now - disarm_retry_ms < DISARM_RETRY_PERIOD_MS )
+  if ( HAL_GetTick() - disarm_retry_ms < DISARM_RETRY_PERIOD_MS )
     return;
+
+  // The time is read AFTER the snapshot: a heartbeat that arrives in between would otherwise be "from the future",
+  // and its drive would be counted as silent.
+  takeAllMotorsSnapshot();
+  const u32 now = HAL_GetTick();
 
   disarm_retry_ms = now;
-
-  takeAllMotorsSnapshot();
 
   int armed  = 0;
   int silent = 0;
@@ -138,9 +245,9 @@ void RobotDog::serviceFault()
   // A drive that answers and is NOT idle is the dangerous case: an error, so it reaches the screen.
   // Silent drives are only logged: usually they are the cause of the fault itself, and repeating that would push the cause off the screen.
   if ( armed > 0 )
-    DOG_LOG_ERR( "RobotDog: %d drive(s) still NOT IDLE after the fault (%d silent) - IDLE is being repeated", armed, silent );
+    DOG_LOG_ERR( "RobotDog: %d drive(s) still NOT IDLE after the stop (%d silent) - IDLE is being repeated", armed, silent );
   else
-    DOG_LOG( "RobotDog: %d drive(s) silent after the fault, IDLE not confirmed - the request is being repeated", silent );
+    DOG_LOG( "RobotDog: %d drive(s) silent after the stop, IDLE not confirmed - the request is being repeated", silent );
 #endif
 }
 
@@ -277,7 +384,7 @@ bool RobotDog::init()
     if ( leg->isActive() && !index_search_finished[i] )
     {
       DOG_LOG_ERR( "Index timeout %s (index_search_finished: %u)", leg->name(), (unsigned)index_search_finished[i] );
-      return fail( "wait for all index searches", leg->name() );
+      return fail( "index search timeout", leg->name() );
     }
   }
 
@@ -352,7 +459,7 @@ bool RobotDog::init()
   }
 
   if ( !all_armed )
-    return fail( "wait for 12 motors closed loop", "-" );
+    return fail( "closed loop timeout", "-" );
 
   // setStateClosedLoop invalidates command caches. Refresh hold targets before moving.
   for ( RobotDog_Leg* leg : legs )
@@ -388,11 +495,21 @@ bool RobotDog::init()
   }
 #endif
 
+  // It needs the robot on the floor, and init() runs on the stand.
+  if ( moving_mode == RobotMovingMode::LEG_CALIBRATION )
+  {
+    DOG_LOG( "RobotDog: the leg calibration is started from the menu, with the robot on the floor - starting in Hold" );
+    moving_mode = RobotMovingMode::HOLD;
+  }
+
   if ( moving_mode == RobotMovingMode::SIMPLE_JUMPING && !initSimpleJump() )
     return fail( "initSimpleJump()", "-" );
 
   if ( moving_mode == RobotMovingMode::SLOW_SQUAT && !initSlowSquat() )
     return fail( "initSlowSquat()", "-" );
+
+  if ( moving_mode == RobotMovingMode::STRAIGHT_LEGS && !initStraightLegs() )
+    return fail( "initStraightLegs()", "-" );
 
   init_completed = true;
   return true;
@@ -409,7 +526,7 @@ bool RobotDog::moveAllLegsToStand()
   } targets[LEGS_COUNT];
 
   // The neutral foot location: config.startup_stand_foot_m (see the table at RobotDogConfig::RobotDogConfig()).
-  // 151 + 139 mm segments with hip_offset.z = -60 mm, foot at -330 mm -> q1 = -20.5 deg, q2 = +42.8 deg.
+  // 159 + 139 mm segments with hip_offset.z = -60 mm, foot at -338 mm -> q1 = -19.7 deg, q2 = +42.3 deg.
   const Vector3 stand_foot = config.startup_stand_foot_m;
   const Real speed_deg_s = 40.0f;    // bound physical *actuator* speeds
   const u32 step_ms = 20;
@@ -606,10 +723,15 @@ double RobotDog::myGlobalTime() const // in seconds
 
 void RobotDog::reset( double start_time_s )
 {
+  is_stopped = false;
   is_faulted = false;
   fault_landing.active = false;
   dt_sum_s   = start_time_s;
   last_error[0] = '\0';
+  last_error_what[0] = '\0';
+  last_error_leg[0]  = '\0';
+  lie_down_reason[0]  = '\0';
+  hold_only_reason[0] = '\0';
 
   transition.active = false;
   transition.pending = false;
@@ -703,7 +825,7 @@ bool RobotDog::moveFootWithOffsets( RobotDog_Leg& leg, Vector3 const& target_loc
 
 bool RobotDog::updateController( Real dt )
 {
-  if ( is_faulted )
+  if ( is_stopped )
   {
     if ( fault_landing.active )
       updateFaultLanding( dt ); // the body is still coming down; ends with the disarm
@@ -716,7 +838,7 @@ bool RobotDog::updateController( Real dt )
   if ( !std::isfinite( dt ) || dt <= 0.0f )
   {
     DOG_LOG_ERR( "RobotDog::updateController(): invalid dt %0.7f", dt );
-    return fail( "updateController(): invalid dt", "-" );
+    return fail( "invalid dt", "-" );
   }
 
 #ifdef DOG_PLATFORM_STM32
@@ -761,6 +883,30 @@ bool RobotDog::updateController( Real dt )
   case RobotMovingMode::SLOW_SQUAT:
     if ( !slow_squat_controller.update( time ) )
       return fail( "slow squat", "-" );
+    break;
+  case RobotMovingMode::STRAIGHT_LEGS:
+    if ( !straight_legs_controller.update( time ) )
+      return fail( "straight legs", "-" );
+
+    // Asked for another mode: the knees are back at the stand pose - from here the switch goes on as from any other mode.
+    if ( transition.pending && straight_legs_controller.isAtStand() )
+      startModeTransition( time );
+    break;
+  case RobotMovingMode::LEG_CALIBRATION:
+    if ( !leg_calibration_controller.update( time ) )
+      return fail( "leg calibration", "-" );
+
+    // Over (done, stopped, or it found something wrong - it has said what): every foot is at the stand pose.
+    if ( leg_calibration_controller.isFinished() )
+    {
+      if ( transition.pending )
+        startModeTransition( time );
+      else
+      {
+        moving_mode = RobotMovingMode::HOLD;
+        DOG_LOG( "RobotDog: mode %s (the leg calibration is over)", modeName( moving_mode ) );
+      }
+    }
     break;
   case RobotMovingMode::PHASE_BASED_PARAMETRIC:
     {
@@ -812,7 +958,7 @@ bool RobotDog::updateController( Real dt )
   }
 
   // Leaving the gait: it runs on (stride fading out) until the moment to go to the stand.
-  if ( transition.pending && !transition.active )
+  if ( transition.pending && !transition.active && moving_mode == RobotMovingMode::PHASE_BASED_PARAMETRIC )
     updateGaitStop( time );
 
 #if defined(DOG_PLATFORM_STM32)
@@ -956,6 +1102,9 @@ Real RobotDog::legSupportWeight( DogLegId leg_id, double time ) const
     return w0 + ( 1.0f - w0 ) * transitionProgress( time );
   }
 
+  if ( moving_mode == RobotMovingMode::LEG_CALIBRATION )
+    return leg_calibration_controller.supportWeight( static_cast<int>( leg_id ) );
+
   if ( moving_mode != RobotMovingMode::PHASE_BASED_PARAMETRIC )
     return 1.0f;
 
@@ -1014,8 +1163,12 @@ void RobotDog::applyGravityFeedForward( Real level, Real const weights[LEGS_COUN
 
 void RobotDog::updateGravityFeedForward( Real dt, double time )
 {
+  // STRAIGHT_LEGS: it matters on the way between the stand and the straight leg; on the straight leg itself
+  // the same formula gives next to nothing - the load passes through the joints.
   const bool feet_down = moving_mode == RobotMovingMode::HOLD
                       || moving_mode == RobotMovingMode::SLOW_SQUAT
+                      || moving_mode == RobotMovingMode::STRAIGHT_LEGS
+                      || moving_mode == RobotMovingMode::LEG_CALIBRATION
                       || moving_mode == RobotMovingMode::PHASE_BASED_PARAMETRIC;
 
   const Real target_level = ( feet_down && config.gravity_ff_scale > 0.0f ) ? 1.0f : 0.0f;
@@ -1070,7 +1223,7 @@ void RobotDog::updateGravityFeedForward( Real dt, double time )
 // pose takes: it prefers the shift that is easiest on the drives, stops the descent where that would exceed
 // RobotDogConfig::fault_landing_max_load, and brings the body back to the middle sideways: a gait sways it over the standing legs,
 // and in the crouch the side it leans to would carry most of the weight.
-// With the defaults the feet end 80...130 mm higher than they stood, depending on where the fault caught the step.
+// With the defaults the feet end 100...140 mm higher than they stood, depending on where the fault caught the step.
 //
 // A leg that cannot take part - one of its drives is the fault, or its bus takes no frames - is left alone, holding whatever it holds,
 // and the others go without it (straight down only: shifting the body would drag its foot). Its corner stays up and the body tilts;
@@ -1620,9 +1773,16 @@ bool RobotDog::requestGait( DogGaitType type )
 
 bool RobotDog::requestMode( RobotMovingMode mode, bool set_gait, DogGaitType gait_type )
 {
-  if ( is_faulted )
+  if ( is_stopped )
   {
-    DOG_LOG_ERR( "RobotDog::requestMovingMode( %s ): refused - the robot is faulted", modeName( mode ) );
+    // The reason first: the screen shows only the beginning of an error line.
+    DOG_LOG_ERR( "Refused, the robot is %s: mode %s", is_faulted ? "faulted" : "lying down", modeName( mode ) );
+    return false;
+  }
+
+  if ( hold_only_reason[0] && mode != RobotMovingMode::HOLD )
+  {
+    DOG_LOG_ERR( "Refused, HOLD only (%s): mode %s", hold_only_reason, modeName( mode ) );
     return false;
   }
 
@@ -1646,15 +1806,70 @@ bool RobotDog::requestMode( RobotMovingMode mode, bool set_gait, DogGaitType gai
     return true;
   }
 
+  const bool straight = moving_mode == RobotMovingMode::STRAIGHT_LEGS && !transition.active;
+
+  if ( straight && mode == RobotMovingMode::STRAIGHT_LEGS )
+  {
+    // Already there - or bending back for another mode: then the legs straighten again from where they are.
+    if ( transition.pending )
+    {
+      if ( !straight_legs_controller.straighten( time ) )
+        return false; // it has said why; the knees keep bending back, the switch goes on
+
+      transition.pending = false;
+      DOG_LOG( "RobotDog: switch cancelled - back to the straight legs" );
+    }
+    return true;
+  }
+
+  const bool calibrating = moving_mode == RobotMovingMode::LEG_CALIBRATION && !transition.active;
+
+  if ( calibrating && mode == RobotMovingMode::LEG_CALIBRATION )
+  {
+    if ( transition.pending )
+    {
+      DOG_LOG_ERR( "Refused, the leg calibration is stopping: start it again once it has stopped" );
+      return false;
+    }
+    return true; // already running
+  }
+
   transition.target      = mode;
   transition.set_gait    = set_gait;
   transition.target_gait = gait_type;
+
+  if ( calibrating )
+  {
+    // A foot may be in the air and the body over the other three, or the feet half way through a turn: that is finished first.
+    if ( !transition.pending )
+    {
+      leg_calibration_controller.requestStop();
+      transition.pending = true;
+      DOG_LOG( "RobotDog: leaving the leg calibration for %s - the step it is in is finished first", modeName( mode ) );
+    }
+    return true;
+  }
 
   if ( walking )
   {
     if ( !transition.pending )
       beginGaitStop( time );
     // else: already stopping, only the target has changed
+    return true;
+  }
+
+  if ( straight )
+  {
+    // Not straight to the stand in foot space, as from the other modes: see the note in straight_legs.h.
+    if ( !transition.pending )
+    {
+      if ( !straight_legs_controller.returnToStand( time ) )
+        return false; // it has said why; the robot stays on its straight legs
+
+      transition.pending = true;
+      DOG_LOG( "RobotDog: leaving the straight legs for %s - the knees bend back to the stand pose first", modeName( mode ) );
+    }
+    // else: already bending back, only the target has changed
     return true;
   }
 
@@ -1780,7 +1995,7 @@ bool RobotDog::updateModeTransition( double time )
     targets[i] = transition.start_foot_m[i] + ( config.startup_stand_foot_m - transition.start_foot_m[i] ) * s;
 
   if ( !moveLegsToFootTargets( targets ) )
-    return fail( "mode switch: move to the stand pose", "-" );
+    return fail( "mode switch to stand", "-" );
 
   if ( s_raw < 1.0 )
     return true;
@@ -1801,6 +2016,14 @@ bool RobotDog::enterMode( RobotMovingMode mode, double time )
   {
   case RobotMovingMode::SLOW_SQUAT:
     started = initSlowSquat();
+    break;
+
+  case RobotMovingMode::STRAIGHT_LEGS:
+    started = initStraightLegs();
+    break;
+
+  case RobotMovingMode::LEG_CALIBRATION:
+    started = initLegCalibration();
     break;
 
   case RobotMovingMode::SIMPLE_JUMPING:
@@ -1969,12 +2192,10 @@ bool RobotDog::initSimpleJump()
   switch ( jump_profile )
   {
   case JumpProfile::SMALL_JUMP:
-    // NOTE: the numbers in this comment are for the OLD geometry - two 151 mm links and the -300 mm stand.
-    // With 151 / 139 mm links and the -330 mm stand the push target (-380 mm) lies beyond the straight leg (-350 mm):
-    // startSimpleJump() refuses the profile until it is retuned (see app_config.h).
-    // From the -300 mm stand, a crouch of dz pulls the foot up to z = -300 + dz; the thigh then leans acos((|z| - 60) / 302).
-    // 95 mm needs 61 deg - past the 60 deg backward limit of the FRONT hips. 80 mm needs 58 deg.
-    // The other profiles below still crouch 95 mm: startSimpleJump() refuses them until they are retuned.
+    // Tuned on the rig for a -300 mm stand. From the -338 mm stand the push target (-388 mm) lies beyond the straight leg (-358 mm):
+    // startSimpleJump() refuses every profile below until they are retuned (see app_config.h).
+    // The crouch was cut from 95 to 80 mm for the 60 deg backward limit of the FRONT hips - computed for a thigh of 151 mm.
+    // With the real 159 / 139 mm links a crouch from -300 leans the thigh 52 deg at 80 mm and 54 deg at 95 mm.
     jump.crouch     .set(  0.080f, 500 ); // was 0.095f
     jump.push       .set( -0.050f, 405 );
     jump.tuck       .set(  0.070f, 220 );
@@ -2026,19 +2247,31 @@ bool RobotDog::initSimpleJump()
   return true;
 }
 
-// Depth sets the load. With the foot under the hip BOTH the hip and the knee motor carry F * 151 mm * sin(thigh lean),
-// and the lean grows as the feet come up. At 54 N per leg (22 kg on four legs), links 151 / 139 mm,
-// starting from the -330 mm stand (2.9 N*m per motor already):
+// Depth sets the load. With the foot under the hip BOTH the hip and the knee motor carry F * 159 mm * sin(thigh lean),
+// and the lean grows as the feet come up. At 54 N per leg (22 kg on four legs), links 159 / 139 mm,
+// starting from the -338 mm stand (2.9 N*m per motor already):
 //
 //   depth    feet at    thigh lean    torque per motor at the bottom
-//    40 mm   -290 mm    35.7 deg      4.8 N*m
-//    60 mm   -270 mm    41.4 deg      5.4 N*m
-//    80 mm   -250 mm    46.4 deg      5.9 N*m
-//   110 mm   -220 mm    53.0 deg      6.5 N*m   (the front hips allow 60 deg back)
+//    40 mm   -298 mm    34.2 deg      4.8 N*m
+//    60 mm   -278 mm    39.5 deg      5.5 N*m
+//    80 mm   -258 mm    44.2 deg      6.0 N*m
+//   110 mm   -228 mm    50.2 deg      6.6 N*m   (the front hips allow 60 deg back)
 //
 // The current limit of a drive is its max_torque_nm (9 N*m) divided by its own Kt (LegActuatorsGim::applyLimits()), so it does not bind here.
-// What does is the CONTINUOUS rating, ~5 N*m (ActuatorConfig::cont_torque_nm): from about 50 mm on, the bottom of every squat is above it
+// What does is the CONTINUOUS rating, ~5 N*m (ActuatorConfig::cont_torque_nm): from about 45 mm on, the bottom of every squat is above it
 // for a moment. Start shallow, then go deeper.
+bool RobotDog::initStraightLegs()
+{
+  // init() and every mode switch leave the robot standing exactly at the stand pose: the ramp starts there.
+  return straight_legs_controller.start( config.startup_stand_foot_m, myGlobalTime() );
+}
+
+bool RobotDog::initLegCalibration()
+{
+  // Like the others it starts from the stand pose, where every mode switch leaves the robot.
+  return leg_calibration_controller.start( config.startup_stand_foot_m, myGlobalTime() );
+}
+
 bool RobotDog::initSlowSquat()
 {
   SlowSquatParams squat;

@@ -261,13 +261,14 @@ GaitParams GaitGenerator::makeGaitParams( DogGaitType type )
   // Chosen in the simulator against the real robot's numbers (22 kg, hip/knee 9 N*m peak and 5 N*m continuous):
   //   - duty 0.9: the swing is short (10 % of the period), between two swings all four feet are down for 15 % of the period;
   //   - sway_hold 1: the body shifts only during those four-feet windows and holds still while a foot is in the air,
-  //     the centre of mass then stays 45...50 mm inside the support triangle (the old linear sway: 7...15 mm);
+  //     the centre of mass then stays inside the support triangle by ~28 mm in the march, ~19 mm in crawl-s / walk-s
+  //     (SAFE_SWAY_LATERAL_M = 15 mm; 35 mm gave 45 / 36 mm; the old linear sway: 7...15 mm);
   //   - long periods: the shift has to happen within 15 % of the period - at 6 s that is 0.9 s, body acceleration about 1.3 m/s^2,
   //     at 4 s it is already 6 m/s^2, and a 22 kg body thrown around like that loads the feet far more than the gravity does;
-  //   - body_height 0.33 = the stand height, so the start and the stop move the body only sideways;
-  //     one centimetre lower costs 1.2 N*m more on the most loaded knee (three-leg support, gravity feed-forward 5.7 -> 7.0 N*m);
-  //   - the stride is limited by the knee: at 0.12 m the leg at the back of its stride is only ~17 degrees from straight,
-  //     at 0.10 m ~23 degrees (a little less while the stride fades in), at 0.08 m ~28 degrees.
+  //   - body_height 0.338 = the stand height (RobotDogConfig::startup_stand_foot_m), so the start and the stop move the body only sideways;
+  //     one centimetre lower costs 1.2 N*m more on the most loaded hip (three-leg support, gravity feed-forward 6.3 -> 7.5 N*m);
+  //   - the stride is limited by the knee: at 0.12 m the leg at the back of its stride is only ~19 degrees from straight,
+  //     at 0.10 m ~25 degrees, at 0.08 m ~29 degrees (a few degrees less while the stride fades in).
   case DogGaitType::MARCH_SAFE:
   case DogGaitType::CRAWL_SAFE:
   case DogGaitType::WALK_SAFE:
@@ -280,10 +281,10 @@ GaitParams GaitGenerator::makeGaitParams( DogGaitType type )
     p.step_height   = 0.04;
     p.step_length_x = 0.0;
 
-    p.body_height = 0.33;
+    p.body_height = 0.338;
 
-    p.lateral_sway_amp      = 0.035;
-    p.longitudinal_sway_amp = 0.03;
+    p.lateral_sway_amp      = SAFE_SWAY_LATERAL_M;
+    p.longitudinal_sway_amp = SAFE_SWAY_LONGITUDINAL_M;
     p.sway_hold             = 1.0;
 
     if ( type == DogGaitType::CRAWL_SAFE )
