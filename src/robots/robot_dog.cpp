@@ -363,10 +363,10 @@ bool RobotDog::init()
 
         if ( m.heartbeat.last_t != previous_hb_time[i] )
         {
-          //if ( m.heartbeat.axis_state == (u8)Gim6010_AxisState::ENCODER_INDEX_SEARCH )
+          //if ( m.heartbeat.axis_state == (u8)ODriveAxisState::ENCODER_INDEX_SEARCH )
           //  index_search_seen[i] = true;
 
-          if ( /*index_search_seen[i] &&*/ m.heartbeat.axis_state == (u8)Gim6010_AxisState::IDLE )
+          if ( /*index_search_seen[i] &&*/ m.heartbeat.axis_state == (u8)ODriveAxisState::IDLE )
             index_search_finished[i] = true;
         }
       }
@@ -404,8 +404,8 @@ bool RobotDog::init()
   for ( RobotDog_Leg* leg : legs )
     if ( leg->isActive() )
     {
-      Gim6010* motors3[3] = { &leg->abduction(), &leg->hip(), &leg->knee() };
-      for ( Gim6010* motor : motors3 )
+      ODriveAxis* motors3[3] = { &leg->abduction(), &leg->hip(), &leg->knee() };
+      for ( ODriveAxis* motor : motors3 )
         previous_closed_hb[motor->motorId()] = motors_snapshot[motor->motorId()].heartbeat.last_t;
     }
 
@@ -428,9 +428,9 @@ bool RobotDog::init()
       if ( !leg->isActive() )
         continue;
 
-      Gim6010* motors3[3] = { &leg->abduction(), &leg->hip(), &leg->knee() };
+      ODriveAxis* motors3[3] = { &leg->abduction(), &leg->hip(), &leg->knee() };
 
-      for ( Gim6010* motor : motors3 )
+      for ( ODriveAxis* motor : motors3 )
       {
         const u8 id = motor->motorId();
         const auto& hb = motors_snapshot[id].heartbeat;
@@ -447,7 +447,7 @@ bool RobotDog::init()
         if ( hb.last_t == previous_closed_hb[id]
           || hb.last_t == 0
           || now - hb.last_t > MAX_HEARTBEAT_AGE_MS
-          || hb.axis_state != (u8)Gim6010_AxisState::CLOSED_LOOP_CONTROL
+          || hb.axis_state != (u8)ODriveAxisState::CLOSED_LOOP_CONTROL
           )
         {
           all_armed = false;
@@ -607,14 +607,14 @@ bool RobotDog::moveAllLegsToStand()
       if ( !leg->isActive() )
         continue;
 
-      Gim6010* motors3[3] = { &leg->abduction(), &leg->hip(), &leg->knee() };
+      ODriveAxis* motors3[3] = { &leg->abduction(), &leg->hip(), &leg->knee() };
 
-      for ( Gim6010* motor : motors3 )
+      for ( ODriveAxis* motor : motors3 )
       {
         if ( !motor->checkIsAlive( MAX_HEARTBEAT_AGE_MS ) )
           return false;
 
-        if ( motors_snapshot[motor->motorId()].heartbeat.axis_state != (u8)Gim6010_AxisState::CLOSED_LOOP_CONTROL )
+        if ( motors_snapshot[motor->motorId()].heartbeat.axis_state != (u8)ODriveAxisState::CLOSED_LOOP_CONTROL )
           return false;
       }
     }
@@ -670,14 +670,14 @@ bool RobotDog::moveAllLegsToStand()
         reached_all = false;
       }
 
-      Gim6010* motors3[3] = { &leg->abduction(), &leg->hip(), &leg->knee() };
+      ODriveAxis* motors3[3] = { &leg->abduction(), &leg->hip(), &leg->knee() };
 
-      for ( Gim6010* motor : motors3 )
+      for ( ODriveAxis* motor : motors3 )
       {
         if ( !motor->checkIsAlive( MAX_HEARTBEAT_AGE_MS ) )
           return false;
 
-        if ( motors_snapshot[motor->motorId()].heartbeat.axis_state != (u8)Gim6010_AxisState::CLOSED_LOOP_CONTROL )
+        if ( motors_snapshot[motor->motorId()].heartbeat.axis_state != (u8)ODriveAxisState::CLOSED_LOOP_CONTROL )
           return false;
 
         if ( std::fabs(motor->curVelocityDegPerSec( true )) > MAX_VELOCITY_ON_FINISH )
@@ -969,7 +969,7 @@ bool RobotDog::updateController( Real dt )
     sampleSquatCurrents();
 
   // A hold still needs fresh setpoints when axis watchdogs are enabled.
-  // Identical frames are rate-limited to one per 100 ms (MIN_DELAY_BETWEEN_IDENTICAL_SET_ANGLES_MS in gim6010.cpp).
+  // Identical frames are rate-limited to one per 100 ms (MIN_DELAY_BETWEEN_IDENTICAL_SET_ANGLES_MS in odrive_axis.cpp).
   // The same call delivers a target that found the TX FIFO full earlier; it fails only after MAX_COMMAND_TX_GAP_MS without a frame.
   if ( !leg_fl.motors().keepTargetsAlive()
     || !leg_fr.motors().keepTargetsAlive()
@@ -2322,7 +2322,7 @@ void RobotDog::sampleSquatCurrents()
   takeAllMotorsSnapshot();
 
   // An answer older than the request is a MISSING answer (printed as nan), not a zero current.
-  auto iq = [this]( Gim6010& motor ) -> float
+  auto iq = [this]( ODriveAxis& motor ) -> float
   {
     IqState const& s = motors_snapshot[motor.motorId()].iq;
     const bool fresh = s.last_t != 0 && (u32)( s.last_t - squat_iq_request_ms ) < 0x80000000u;
