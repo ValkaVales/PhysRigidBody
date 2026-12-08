@@ -236,7 +236,7 @@ RobotDogSim::~RobotDogSim()
 
 void RobotDogSim::draw( phys::IPhysicsDrawer const& drawer, Real joints_axis_length ) const
 {
-  drawLegGoalPoints( dog->legFL() );
+  //drawLegGoalPoints( dog->legFL() );
 
   phys::ArticulatedBody::draw( drawer, joints_axis_length );
 }

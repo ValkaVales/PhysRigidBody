@@ -2,7 +2,11 @@
 
 A PC simulator of my quadruped robot dog. The robot's controller — leg kinematics, the gait generator, calibrations, squats, jumps, the terrain estimate — is the same code that runs on the real robot in [RoboDog_Stm32](https://github.com/ValkaVales/RoboDog_Stm32). Here it drives simulated motors in the physics engine of [ZygoCore](https://github.com/ValkaVales/ZygoCore), and [ZygoGL](https://github.com/ValkaVales/ZygoGL) draws the scene.
 
-Videos of the real robot are in the [RoboDog_Stm32 README](https://github.com/ValkaVales/RoboDog_Stm32#videos).
+## Video
+
+[![The robot dog walking in the simulator](https://img.youtube.com/vi/04PafrVuNVA/hqdefault.jpg)](https://www.youtube.com/watch?v=04PafrVuNVA)
+
+The real robot walking is in the [RoboDog_Stm32 README](https://github.com/ValkaVales/RoboDog_Stm32#videos), reinforcement learning in this simulator — in [TestRobotPPO](https://github.com/ValkaVales/TestRobotPPO#video).
 
 ## Layout
 
